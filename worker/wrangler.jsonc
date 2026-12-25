@@ -1,0 +1,13 @@
+{
+  "name": "english-friends",
+  "main": "index.mjs",
+  "compatibility_date": "2025-09-01",
+  "vars": { "ORIGIN": "https://unconditioallove.github.io" },
+  "ratelimits": [
+    {
+      "name": "LIMIT",
+      "namespace_id": "1702",
+      "simple": { "limit": 30, "period": 60 },
+    },
+  ],
+}

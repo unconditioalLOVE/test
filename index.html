@@ -1,73 +1,52 @@
 <!doctype html>
 <html lang="ja">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#f5f4ef">
-<meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="default">
-<title>裏紙 | URAGAMI</title>
-<style>
-:root{color-scheme:light;--paper:#fdfcf8;--toolbar:#f5f4ef;--ink:#363630;--muted:#74736a;--line:#e5e3da;--selected:#e4e3da}
-*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}html,body{margin:0;height:100%;width:100%;overflow:hidden;overscroll-behavior:none;background:var(--paper);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans","Yu Gothic",sans-serif}body{height:100dvh;display:flex;flex-direction:column;user-select:none;-webkit-user-select:none}header{flex:none;display:flex;align-items:center;gap:12px;padding:calc(6px + env(safe-area-inset-top)) calc(12px + env(safe-area-inset-right)) 6px calc(12px + env(safe-area-inset-left));background:var(--toolbar);border-bottom:1px solid var(--line);min-width:0}h1{font-size:19px;line-height:1;letter-spacing:.12em;margin:0;white-space:nowrap;font-weight:650}h1 small{display:block;font-size:8px;letter-spacing:.12em;color:var(--muted);margin-top:4px;font-weight:500}.tools,.actions{display:flex;gap:4px;align-items:center;flex:none}.tools{padding-left:10px;border-left:1px solid var(--line)}.actions{margin-left:auto}button{appearance:none;-webkit-appearance:none;border:1px solid transparent;background:transparent;color:var(--ink);border-radius:7px;font:inherit;cursor:pointer;min-height:44px;padding:5px 10px;display:flex;align-items:center;justify-content:center;gap:6px;white-space:nowrap;font-size:12px;touch-action:manipulation}button svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.55;stroke-linecap:round;stroke-linejoin:round;flex:none}button[aria-pressed=true]{background:var(--selected);border-color:#d7d5ca}button:disabled{opacity:.35;cursor:default}button:focus-visible{outline:2px solid #777568;outline-offset:1px}button:not(:disabled):active{background:#dedcd2}.tool-label{display:flex;flex-direction:column;align-items:flex-start;line-height:1.12;gap:3px}.tool-label small{font-size:10px;color:var(--muted)}.clear{color:#78655b}main{position:relative;flex:1;min-height:0;overflow:hidden;padding:0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);background:var(--paper)}#paper{display:block;width:100%;height:100%;touch-action:none;cursor:crosshair;-webkit-touch-callout:none}#cursor{position:absolute;display:none;pointer-events:none;border:1px solid #aaa79b;border-radius:50%;width:24px;height:24px;transform:translate(-50%,-50%)}.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
-@media(max-width:540px) and (orientation:portrait){header{flex-wrap:wrap;gap:3px 8px;padding:calc(5px + env(safe-area-inset-top)) 8px 5px}h1{font-size:16px;min-width:48px}h1 small{display:none}.tools{padding-left:5px;gap:0;flex:1}.actions{gap:0}button{padding:4px 5px;gap:3px;font-size:11px}button svg{width:17px;height:17px}.tool-label small{font-size:9px}.actions button span{display:none}.actions button{min-width:38px}}
-@media(max-width:350px) and (orientation:portrait){h1{min-width:0;font-size:14px}.tools{padding-left:3px}.tools button{padding:3px}.tools button svg{width:15px}.actions button{min-width:32px}.tool-label{font-size:10px}header{gap:3px}}
-@media(orientation:landscape) and (max-height:500px){header{padding-top:calc(2px + env(safe-area-inset-top));padding-bottom:2px;gap:8px}button{min-height:38px;padding:3px 8px}h1{font-size:17px}h1 small{font-size:7px;margin-top:3px}}
-</style>
-</head>
-<body>
-<header>
-<h1>裏紙<small>URAGAMI</small></h1>
-<div class="tools" role="group" aria-label="筆記用具">
-<button type="button" data-tool="pencil" aria-pressed="true" aria-label="シャープペンシル 0.5 mm" title="シャープペンシル 0.5 mm (P)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 20 1.8-5.5L17 3.3a1.5 1.5 0 0 1 2.1 0l1.6 1.6a1.5 1.5 0 0 1 0 2.1L9.5 18.2 4 20Z"/><path d="m14.5 5.8 3.7 3.7M5.8 14.5l3.7 3.7M4 20l-1 1"/></svg><span class="tool-label">シャーペン<small>0.5 mm</small></span></button>
-<button type="button" data-tool="pen" aria-pressed="false" aria-label="ボールペン 0.5 mm" title="ボールペン 0.5 mm (B)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 21 2-6L16.6 3.4a1.6 1.6 0 0 1 2.3 0l1.7 1.7a1.6 1.6 0 0 1 0 2.3L9 19l-6 2Z"/><path d="m13.7 6.3 4 4M5 15l4 4M18.7 9.2l2.3 2.3-5 5"/></svg><span class="tool-label">ボールペン<small>0.5 mm</small></span></button>
-<button type="button" data-tool="eraser" aria-pressed="false" aria-label="消しゴム" title="消しゴム (E)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 13 9-10a2 2 0 0 1 2.8-.1l5.1 4.6a2 2 0 0 1 .1 2.8L12 20H8l-4-3.6a2.3 2.3 0 0 1 0-3.4Z"/><path d="m8.5 8 8 7.2M12 20h9"/></svg><span>消しゴム</span></button>
-</div>
-<div class="actions" role="group" aria-label="編集">
-<button type="button" id="undo" aria-label="元に戻す" title="元に戻す (Ctrl/Cmd+Z)" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6-5 5 5 5M4 11h10a5 5 0 0 1 0 10" transform="translate(0 -2)"/></svg><span>戻す</span></button>
-<button type="button" id="clear" class="clear" aria-label="全消去" title="全消去（元に戻せます）" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/></svg><span>全消去</span></button>
-</div>
-</header>
-<main id="surface"><canvas id="paper" aria-label="計算用紙。指、ペン、マウスで書き込めます。"></canvas><div id="cursor" aria-hidden="true"></div><span class="sr-only" role="status" id="status"></span></main>
-<script>
-(()=>{'use strict';
-const canvas=document.getElementById('paper'), surface=document.getElementById('surface'), ctx=canvas.getContext('2d'), cursor=document.getElementById('cursor'), undo=document.getElementById('undo'), clear=document.getElementById('clear'), status=document.getElementById('status');
-let tool='pencil', history=[], active=null, width=0,height=0,dpr=1,scale=1;
-const buttons=[...document.querySelectorAll('[data-tool]')];
-function choose(value){tool=value;buttons.forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.tool===tool)));cursor.style.display='none';canvas.style.cursor=tool==='eraser'?'none':'crosshair';}
-buttons.forEach(b=>b.addEventListener('click',()=>choose(b.dataset.tool)));
-function lastClear(){for(let i=history.length-1;i>=0;i--)if(history[i].clear)return i;return -1;}
-function update(){undo.disabled=!history.length;clear.disabled=history.length===lastClear()+1;}
-function wipe(){ctx.save();ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,canvas.width,canvas.height);ctx.restore();}
-function style(stroke,a,b){
- const p=(a.p+b.p)/2;
- if(stroke.tool==='eraser')return {width:24*stroke.unit,color:'#000',mode:'destination-out'};
- if(stroke.tool==='pen')return {width:1.8*stroke.unit*(.92+.16*p),color:'#252c36',mode:'source-over'};
- const grain=Math.sin((a.x+b.x)*13.17+(a.y+b.y)*7.19)*.5+.5;
- const shade=Math.round(77+37*(1-p)+10*grain);
- return {width:stroke.unit*(1.25+.65*p),color:`rgb(${shade},${shade},${shade-2})`,mode:'source-over'};
-}
-function mark(stroke,a,b){const s=style(stroke,a,b);ctx.globalCompositeOperation=s.mode;ctx.strokeStyle=s.color;ctx.fillStyle=s.color;ctx.lineWidth=s.width;ctx.lineCap='round';ctx.lineJoin='round';ctx.beginPath();if(a.x===b.x&&a.y===b.y){ctx.arc(a.x,a.y,s.width/2,0,Math.PI*2);ctx.fill();}else{ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.stroke();}}
-function renderStroke(stroke){const pts=stroke.points;if(!pts.length)return;mark(stroke,pts[0],pts[0]);for(let i=1;i<pts.length;i++)mark(stroke,pts[i-1],pts[i]);}
-function redraw(){wipe();for(let i=lastClear()+1;i<history.length;i++)renderStroke(history[i]);if(active)renderStroke(active.stroke);ctx.globalCompositeOperation='source-over';}
-function fit(){const rect=canvas.getBoundingClientRect();const w=rect.width,h=rect.height,r=Math.min(window.devicePixelRatio||1,2);if(w<1||h<1)return;if(w===width&&h===height&&r===dpr)return;
- let maxX=0,maxY=0; // fit existing marks when rotating, without distorting them
- const fitStroke=s=>{if(s.clear||s.tool==='eraser')return;for(const p of s.points){maxX=Math.max(maxX,p.x+2*s.unit);maxY=Math.max(maxY,p.y+2*s.unit);}};
- for(const s of history)fitStroke(s);if(active)fitStroke(active.stroke);
- width=w;height=h;dpr=r;scale=Math.min(1,w/Math.max(1,maxX),h/Math.max(1,maxY));canvas.width=Math.round(w*r);canvas.height=Math.round(h*r);ctx.setTransform(canvas.width/w*scale,0,0,canvas.height/h*scale,0,0);redraw();}
-function point(e){const r=canvas.getBoundingClientRect();return {x:(e.clientX-r.left)/scale,y:(e.clientY-r.top)/scale,p:e.pointerType==='pen'&&e.pressure>0?e.pressure:.5};}
-function showCursor(e){if(tool!=='eraser'||e.pointerType==='touch'){cursor.style.display='none';return;}const r=surface.getBoundingClientRect();cursor.style.left=(e.clientX-r.left)+'px';cursor.style.top=(e.clientY-r.top)+'px';cursor.style.display='block';}
-function cancelActive(){if(!active)return;const id=active.id;active=null;if(canvas.hasPointerCapture(id))canvas.releasePointerCapture(id);redraw();}
-function finish(e){if(!active||e.pointerId!==active.id)return;const a=active;active=null;history.push(a.stroke);if(canvas.hasPointerCapture(a.id))canvas.releasePointerCapture(a.id);ctx.globalCompositeOperation='source-over';update();if(e.pointerType==='touch')cursor.style.display='none';}
-canvas.addEventListener('pointerdown',e=>{if(e.pointerType==='mouse'&&e.button!==0)return;if(active){if(e.pointerType==='pen'&&active.type==='touch')cancelActive();else return;}e.preventDefault();const p=point(e);const stroke={tool,unit:1/scale,points:[p]};active={id:e.pointerId,type:e.pointerType,stroke};canvas.setPointerCapture(e.pointerId);mark(stroke,p,p);showCursor(e);});
-canvas.addEventListener('pointermove',e=>{showCursor(e);if(!active||e.pointerId!==active.id)return;e.preventDefault();const s=active.stroke,events=e.getCoalescedEvents?e.getCoalescedEvents():[];for(const ev of events.length?events:[e]){const p=point(ev),prev=s.points[s.points.length-1];if(Math.hypot(p.x-prev.x,p.y-prev.y)*scale<.12)continue;s.points.push(p);mark(s,prev,p);}});
-canvas.addEventListener('pointerup',e=>{if(active&&e.pointerId===active.id){const s=active.stroke,p=point(e),prev=s.points[s.points.length-1];if(Math.hypot(p.x-prev.x,p.y-prev.y)*scale>.12){p.p=prev.p;s.points.push(p);mark(s,prev,p);}}finish(e);});
-canvas.addEventListener('pointercancel',finish);canvas.addEventListener('lostpointercapture',finish);canvas.addEventListener('pointerleave',()=>{cursor.style.display='none'});canvas.addEventListener('contextmenu',e=>e.preventDefault());
-function goUndo(){if(active)cancelActive();if(!history.length)return;history.pop();redraw();update();status.textContent='元に戻しました';}
-undo.addEventListener('click',goUndo);clear.addEventListener('click',()=>{if(active)cancelActive();if(clear.disabled)return;history=history.slice(lastClear()+1);history.push({clear:true});redraw();update();status.textContent='全消去しました。戻すボタンで復元できます。';});
-window.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'){e.preventDefault();goUndo();return;}if(e.ctrlKey||e.metaKey||e.altKey)return;const map={p:'pencil',b:'pen',e:'eraser'};if(map[e.key.toLowerCase()])choose(map[e.key.toLowerCase()]);});
-if(window.ResizeObserver)new ResizeObserver(fit).observe(canvas);window.addEventListener('resize',fit);fit();update();
-})();
-</script>
-</body>
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width,initial-scale=1,viewport-fit=cover"
+  /><meta name="theme-color" content="#111111" /><title>Talkmate｜英会話</title
+  ><link rel="stylesheet" href="./style.css" />
+  <body>
+    <main>
+      <header>
+        <button id="back" aria-label="戻る">‹</button
+        ><strong id="title">Talkmate</strong
+        ><button id="add" aria-label="友達を追加">＋</button
+        ><button id="gear" aria-label="設定">⚙</button>
+      </header>
+      <section id="home"></section>
+      <section id="room" hidden>
+        <div class="row strip">
+          テーマ<select id="theme"></select
+          ><button id="historyBtn">添削履歴</button>
+        </div>
+        <div id="log"></div>
+        <div id="composer">
+          <small id="state"></small>
+          <div class="row">
+            <button id="translate">英訳</button
+            ><textarea
+              id="draft"
+              rows="1"
+              maxlength="800"
+              placeholder="メッセージ"
+            ></textarea
+            ><button id="send" aria-label="送信">➤</button>
+          </div>
+        </div>
+      </section>
+      <div class="settings-sheet-overlay" id="overlay">
+        <div class="settings-sheet" role="dialog" aria-modal="true">
+          <div class="settings-sheet-handle"></div>
+          <div class="settings-sheet-head">
+            <div class="settings-sheet-title" id="heading"></div>
+            <button class="settings-sheet-close" id="closeBtn">閉じる</button>
+          </div>
+          <div class="settings-sheet-body" id="panel"></div>
+        </div>
+      </div>
+      <button hidden id="toast"></button>
+      <output id="switchNotice" hidden></output>
+    </main>
+    <script type="module" src="./app.js"></script>
+  </body>
 </html>
