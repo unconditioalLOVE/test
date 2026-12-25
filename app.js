@@ -41,6 +41,51 @@ const esc = (x) =>
     .replaceAll("&", "&amp;")
     .replaceAll("<", "&lt;")
     .replaceAll('"', "&quot;");
+async function waiting(button, label, work) {
+  const old = button.textContent;
+  button.disabled = true;
+  button.classList.add("spinning");
+  button.setAttribute("aria-busy", "true");
+  button.textContent = label;
+  try {
+    return await work();
+  } finally {
+    button.textContent = old;
+    button.classList.remove("spinning");
+    button.removeAttribute("aria-busy");
+    button.disabled = false;
+  }
+}
+const translating = new Set();
+const listening = new Set();
+function progress() {
+  const label = translating.has(friend)
+    ? "英訳中"
+    : listening.has(friend)
+      ? "音声入力中"
+      : busy.has(friend)
+        ? "返信・添削を処理中"
+        : "";
+  const state = $("state");
+  state.classList.toggle("spinning", !!label);
+  state.textContent = label;
+  $("translate").disabled = translating.has(friend);
+  $("send").disabled = !!label;
+}
+function explanation(m) {
+  const clean = (t) => t.replace(/[*#`]/g, "").trim();
+  const line = (title, t) =>
+    `<article><small>${title}</small>${esc(clean(t))}</article>`;
+  if (m.point && m.detail.length <= 70 && m.point.length <= 65)
+    return line("意味", m.detail) + line("ポイント", m.point);
+  const text = clean([m.detail, m.point].filter(Boolean).join(" "));
+  const first = text.match(/^.{1,85}?[。！？]/u)?.[0] || text.slice(0, 85);
+  if (text.length <= 100) return line("解説", text);
+  return (
+    line("解説", first + (first.length === 85 ? "…" : "")) +
+    `<details><summary>全文を見る</summary><p>${esc(text)}</p></details>`
+  );
+}
 function notify(msg, click, grade = "") {
   clearTimeout(timer);
   const t = $("toast");
@@ -241,7 +286,7 @@ async function showHints() {
   const last = f.log.at(-1);
   sheet(
     "会話のヒント",
-    '<p id="loadingHints" role="status">会話に合うひとことを考えています…</p>',
+    '<p id="loadingHints" class="spinning" role="status">会話に合うひとことを考えています…</p>',
   );
   const loading = $("loadingHints");
   try {
@@ -283,7 +328,10 @@ async function showHints() {
         }),
     );
   } catch (error) {
-    if (loading.isConnected) loading.textContent = error.message;
+    if (loading.isConnected) {
+      loading.classList.remove("spinning");
+      loading.textContent = error.message;
+    }
   }
 }
 $("themeBtn").onclick = $("plus-btn").onclick = (event) => {
@@ -515,7 +563,7 @@ function profile(existing) {
     if (!file) return;
     picker.disabled = make.disabled = $("clearPhoto").disabled = true;
     try {
-      photo = await thumbnail(file);
+      photo = await waiting(make, "画像を処理中", () => thumbnail(file));
       if (make.isConnected) preview();
     } catch {
       notify("画像を読み込めません。JPEGまたはPNGをお試しください。");
@@ -544,7 +592,7 @@ const busy = new Set();
 function render(f) {
   if (!friend) return open(null);
   if (friend !== f) return;
-  $("state").textContent = busy.has(f) ? "返信を生成中…" : "";
+  progress();
   $("log").innerHTML = f.log
     .map((m, i) => {
       const divider = !i || date(f.log[i - 1].at) !== date(m.at);
@@ -570,7 +618,7 @@ function render(f) {
 function detail(f, m) {
   sheet(
     "メッセージ",
-    `<article>${esc(m.text)}</article>${m.fixed ? "<small>" + (grades[m.grade] || "添削") + "</small>" + esc(m.fixed) + "<p>" + esc(m.note) + "</p>" : ""}${m.detail ? esc(m.detail) : '<button id="why">意味・文法・語彙を解説</button>'}${m.me && (!m.note || !m.replied) ? '<button id="retry">未取得の結果を再試行</button>' : ""}`,
+    `<article>${esc(m.text)}</article>${m.fixed ? "<small>" + (grades[m.grade] || "添削") + "</small>" + esc(m.fixed) + "<p>" + esc(m.note) + "</p>" : ""}${m.detail ? explanation(m) : '<button id="why">意味とポイントを見る</button>'}${m.me && (!m.note || !m.replied) ? '<button id="retry">未取得の結果を再試行</button>' : ""}`,
   );
   if ($("retry"))
     $("retry").onclick = () => {
@@ -580,11 +628,15 @@ function detail(f, m) {
   if ($("why"))
     $("why").onclick = async (e) => {
       const b = e.target;
-      b.disabled = true;
+
       try {
-        m.detail = (await ai("explain", m.text)).detail;
+        const result = await waiting(b, "解説を作成中", () =>
+          ai("explain", m.text),
+        );
+        m.detail = result.detail;
+        m.point = typeof result.point === "string" ? result.point : "";
         save();
-        if (b.isConnected) b.replaceWith(m.detail);
+        if (b.isConnected) detail(f, m);
       } catch (err) {
         notify(err.message);
         b.disabled = false;
@@ -900,7 +952,18 @@ $("send").onclick = () => {
     };
     mic.onerror = () =>
       notify("音声入力が使えません。マイクの権限を確認してください");
-    mic.start();
+    listening.add(f);
+    progress();
+    mic.onend = () => {
+      listening.delete(f);
+      progress();
+    };
+    try {
+      mic.start();
+    } catch {
+      mic.onend();
+      notify("音声入力を開始できませんでした");
+    }
     return;
   }
   if (!secret) return settings();
@@ -921,7 +984,14 @@ $("translate").onclick = async () => {
     f.translations ??= [];
     let en = f.translations.find((x) => x[0] === text)?.[1];
     if (!en) {
-      en = (await ai("translate", text)).english;
+      translating.add(f);
+      progress();
+      try {
+        en = (await ai("translate", text)).english;
+      } finally {
+        translating.delete(f);
+        progress();
+      }
       f.translations.push([text, en]);
       save();
     }
@@ -1022,7 +1092,9 @@ ${s.order
       s.url = url.origin;
       secret = $("pass").value.trim() || (changed ? "" : secret);
       connected = [];
-      const res = await post({ task: "status" });
+      const res = await waiting($("connect"), "接続を確認中", () =>
+        post({ task: "status" }),
+      );
       if (!Array.isArray(res)) {
         secret = "";
         notify(errors[res.error] || "接続失敗");
@@ -1061,7 +1133,7 @@ ${s.order
     };
     $(k + "test").onclick = async () => {
       try {
-        await ai("test", "ping", k);
+        await waiting($(k + "test"), "テスト中", () => ai("test", "ping", k));
         notify("接続成功");
       } catch (e) {
         notify(e.message);

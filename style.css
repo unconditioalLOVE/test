@@ -1552,3 +1552,37 @@ svg[id],
   border-left-color: var(--bubble-me);
   color: #edfff3;
 }
+.spinning::before {
+  content: "";
+  display: inline-block;
+  vertical-align: middle;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  animation: rolling 0.75s linear infinite;
+  margin-right: 9px;
+}
+@keyframes rolling {
+  to {
+    transform: rotate(360deg);
+  }
+}
+#state.spinning {
+  padding: 9px;
+  background: #222;
+  color: var(--bubble-me);
+  font-size: 14px;
+}
+#overlay button.spinning,
+#loadingHints.spinning {
+  color: var(--bubble-me);
+  background: #26352c;
+  padding: 14px;
+  border-radius: 14px;
+}
+#send:disabled,
+#translate:disabled {
+  opacity: 0.5;
+}

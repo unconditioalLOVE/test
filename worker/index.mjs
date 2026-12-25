@@ -23,7 +23,7 @@ const tasks = {
   translate:
     'Translate input into natural conversational English. {"english":"..."}',
   explain:
-    'Briefly explain meaning, grammar and vocabulary in Japanese. {"detail":"..."}',
+    'Return only two short plain Japanese strings. detail: a natural Japanese translation or gist, at most 50 Japanese characters. point: ONE useful construction or phrase with its meaning, at most 45 characters. No headings, Markdown, lists or extra examples. {"detail":"...","point":"..."}',
   test: 'Return {"ok":true}',
 };
 export default {
@@ -32,7 +32,7 @@ export default {
       "Access-Control-Allow-Origin": e.ORIGIN,
       "Access-Control-Allow-Headers": "authorization,content-type",
       "Access-Control-Allow-Methods": "POST,OPTIONS",
-      "X-Talkmate-AI": "reactions-v4",
+      "X-Talkmate-AI": "concise-v5",
       "Cache-Control": "no-store",
     };
     const send = (data, status = 200) =>
