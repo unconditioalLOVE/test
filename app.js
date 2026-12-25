@@ -336,12 +336,12 @@ async function showHints() {
     }
   }
 }
-$("themeBtn").onclick = $("plus-btn").onclick = (event) => {
+$("plus-btn").onclick = showHints;
+$("themeBtn").onclick = () => {
   sheet(
     "トーク",
-    `会話テーマ<select id="theme">${options(themes, friend.theme)}</select>${event.currentTarget.id === "plus-btn" ? '<button id="hint">会話のヒント</button>' : ""}<button id="english">日本語を英訳</button><button id="review">添削履歴</button><button id="profile">友だちのプロフィール</button><button id="config">AI設定</button>`,
+    `会話テーマ<select id="theme">${options(themes, friend.theme)}</select><button id="english">日本語を英訳</button><button id="review">添削履歴</button><button id="profile">友だちのプロフィール</button><button id="config">AI設定</button>`,
   );
-  if ($("hint")) $("hint").onclick = showHints;
   $("theme").onchange = () => {
     friend.theme = $("theme").value;
     save();
@@ -447,7 +447,7 @@ const groups = {
     "性格や趣味を自由に入力",
   ],
   relation: [
-    "あなたとの関係性",
+    "相手から見たあなたとの関係",
     [
       "友だち",
       "親友",
@@ -537,7 +537,10 @@ function preferences(f, log = f.log) {
     conversationStyle: combine("initiative"),
     optionalSharedHobby: sharedHobby(f, log),
     personality: combine("persona"),
-    relationship: combine("relation"),
+    relationship:
+      combine("relation") === "気になる相手"
+        ? "friend_has_crush_on_user"
+        : combine("relation"),
     speakingStyle: combine("tone"),
     emojiFrequency: combine("emoji"),
     replyLength: lengths[combine("amount")] || combine("amount"),
@@ -713,7 +716,13 @@ function detail(f, m) {
 
       try {
         const result = await waiting(b, "解説を作成中", () =>
-          ai("explain", m.text),
+          ai(
+            "explain",
+            JSON.stringify({
+              previous: f.log[f.log.indexOf(m) - 1]?.text.slice(-240),
+              input: m.text,
+            }),
+          ),
         );
         m.detail = result.detail;
         m.point = typeof result.point === "string" ? result.point : "";
