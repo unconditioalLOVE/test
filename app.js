@@ -220,11 +220,75 @@ $("calendar").onclick =
       q.oninput();
     };
 $("aiBtn").onclick = $("menu").onclick = settings;
-$("themeBtn").onclick = $("plus-btn").onclick = () => {
+function recentTurns(log) {
+  return log
+    .slice(-6)
+    .map((x) => [x.me ? "user" : "friend", x.text.slice(0, 480)]);
+}
+
+async function showHints() {
+  const f = friend;
+  if (busy.has(f)) return notify("返信が届いてからヒントを開いてください");
+  const context = JSON.stringify({
+    friend: f.name,
+    personality: f.persona,
+    topic: f.theme,
+    recent: recentTurns(f.log),
+  });
+  const last = f.log.at(-1);
+  sheet(
+    "会話のヒント",
+    '<p id="loadingHints" role="status">会話に合うひとことを考えています…</p>',
+  );
+  const loading = $("loadingHints");
+  try {
+    if (f.hints?.context !== context) {
+      const { ideas } = await ai("hint", context);
+      if (last !== f.log.at(-1)) return;
+      f.hints = { context, ideas };
+      save();
+    }
+    if (
+      !loading.isConnected ||
+      friend !== f ||
+      !$("overlay").classList.contains("open")
+    )
+      return;
+    sheet(
+      "会話のヒント",
+      "<p>タップすると入力欄に入ります。送信前に編集できます。</p>" +
+        f.hints.ideas
+          .map(
+            (x) =>
+              `<button class="idea" style="text-align:left"><small>${esc(x.ja)}</small>${esc(x.en)}</button>`,
+          )
+          .join(""),
+    );
+    document.querySelectorAll(".idea").forEach(
+      (btn, i) =>
+        (btn.onclick = () => {
+          const text = f.hints.ideas[i].en;
+          if (
+            draft.value.trim() &&
+            !confirm("入力中の下書きをこの英文に置き換えますか？")
+          )
+            return;
+          draft.value = text;
+          draft.oninput();
+          close();
+          draft.focus();
+        }),
+    );
+  } catch (error) {
+    if (loading.isConnected) loading.textContent = error.message;
+  }
+}
+$("themeBtn").onclick = $("plus-btn").onclick = (event) => {
   sheet(
     "トーク",
-    `会話テーマ<select id="theme">${options(themes, friend.theme)}</select><button id="english">日本語を英訳</button><button id="review">添削履歴</button><button id="config">AI設定</button>`,
+    `会話テーマ<select id="theme">${options(themes, friend.theme)}</select>${event.currentTarget.id === "plus-btn" ? '<button id="hint">会話のヒント</button>' : ""}<button id="english">日本語を英訳</button><button id="review">添削履歴</button><button id="config">AI設定</button>`,
   );
+  if ($("hint")) $("hint").onclick = showHints;
   $("theme").onchange = () => {
     friend.theme = $("theme").value;
     save();
@@ -369,7 +433,7 @@ const model = (role, p) =>
   s.custom[role + p] || models[p][Number(role === "check")];
 const pending = new Map();
 function ai(task, input, testing) {
-  const key = JSON.stringify([task, input, testing, s.chat, s.check]);
+  const key = JSON.stringify([task, input, testing, s.native, s.chat, s.check]);
   if (!pending.has(key))
     pending.set(
       key,
@@ -380,6 +444,7 @@ function ai(task, input, testing) {
 async function request(task, input, testing) {
   const role =
     testing || (task === "chat" || task === "both" ? "chat" : "check");
+  const native = s.native !== false;
   const base = s[role];
   if (!s.enabled[base])
     throw Error(
@@ -392,7 +457,7 @@ async function request(task, input, testing) {
   for (const p of list) {
     if (!s.enabled[p] || !connected.includes(p)) continue;
     if (!testing && s.auto && s.until[p] > Date.now()) continue;
-    const data = await post({ task, p, input, model: model(role, p) });
+    const data = await post({ task, p, input, native, model: model(role, p) });
     const event = {
       at: Date.now(),
       task,
@@ -421,10 +486,23 @@ async function request(task, input, testing) {
       both: ["reply", "fixed", "note"],
       translate: ["english"],
       explain: ["detail"],
+      hint: [],
       test: [],
     }[task];
     if (
       !result ||
+      (task === "hint" &&
+        (!Array.isArray(result.ideas) ||
+          result.ideas.length !== 3 ||
+          result.ideas.some(
+            (x) =>
+              !["ja", "en"].every(
+                (k) =>
+                  typeof x?.[k] === "string" &&
+                  x[k].trim() &&
+                  x[k].length <= 300,
+              ),
+          ))) ||
       fields.some((k) => typeof result[k] !== "string" || !result[k].trim()) ||
       (testing && result.ok !== true)
     ) {
@@ -451,9 +529,7 @@ async function run(f, m) {
   busy.add(f);
   render(f);
   const prior = f.log.slice(0, f.log.indexOf(m));
-  const recent = prior
-    .slice(-6)
-    .map((x) => [x.me ? "user" : "friend", x.text.slice(0, 480)]);
+  const recent = recentTurns(prior);
   const summary = prior
     .slice(0, -6)
     .filter((x) => x.me)
@@ -490,7 +566,11 @@ async function run(f, m) {
           !m.note &&
             get(
               "check",
-              JSON.stringify({ previous: recent.at(-1), input: m.text }),
+              JSON.stringify({
+                topic: m.theme,
+                recent: recent.slice(-4),
+                input: m.text,
+              }),
             ),
         ];
   const failed = (await Promise.allSettled(jobs)).find(
@@ -582,6 +662,7 @@ const tasks = {
   both: "会話＋添削",
   translate: "英訳",
   explain: "解説",
+  hint: "会話のヒント",
   test: "テスト",
 };
 const date = (t) => new Date(t).toLocaleDateString();
@@ -605,6 +686,8 @@ ${Object.keys(roles)
   )
   .join("")}
 <p>モデルは手入力可。英訳・解説は添削用AIを使用。</p>
+<label><input type="checkbox" id="native" ${s.native !== false ? "checked" : ""}> ネイティブモード</label>
+<p>文法に加え、直前の会話に合う自然な言い方も添削します。オフにすると文法中心になります。会話のヒントは「＋」から添削用AIにリクエストできます。</p>
 <label><input type="checkbox" id="eco" ${s.eco ? "checked" : ""}> 節約モード（会話用AIで添削も実行）</label>
 <label><input type="checkbox" id="auto" ${s.auto ? "checked" : ""}> 上限時に自動切り替え</label>
 <p>選択したAIを優先し、上限時は次の順に試します。制限解除後は次の送信で自動復帰します。</p>
@@ -702,7 +785,7 @@ ${s.order
       refresh();
     };
   }
-  for (const k of ["auto", "eco"])
+  for (const k of ["auto", "eco", "native"])
     $(k).onchange = () => {
       s[k] = $(k).checked;
       save();
