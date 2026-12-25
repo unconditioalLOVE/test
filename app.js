@@ -338,6 +338,7 @@ $("historyBtn").onclick = () =>
 const errors = {
   login: "Workerの合言葉を確認してください",
   auth: "APIの認証に失敗しました。WorkerのSecretsを確認してください",
+  binding: "CloudflareのWorkers AIへのアクセス権限を確認してください",
   missing: "WorkerにAPIキーがありません",
   slow: "短時間のアクセス制限です。1分後に再試行してください",
   network: "通信エラー。Worker URL・CORS・回線を確認してください",
@@ -570,7 +571,7 @@ $("translate").onclick = async () => {
   }
 };
 const setup = {
-  cf: '<a href="https://dash.cloudflare.com/">Cloudflare</a> のアカウント概要からAccount IDをコピーして ACCOUNT_ID に登録。マイプロフィール → API トークン → 作成で対象アカウントの Workers AI 読み取り・編集を許可し CF_TOKEN に登録。',
+  cf: "Workers AI は Worker の AI バインディングで接続します。必要な Secret は APP_SECRET のみです。",
   groq: '<a href="https://console.groq.com/keys">Groq APIキー取得</a> で作成し GROQ_KEY に登録。',
   gemini:
     '<a href="https://aistudio.google.com/apikey">Gemini APIキー取得</a> で作成し GEMINI_KEY に登録。',
@@ -592,10 +593,10 @@ function settings() {
   sheet(
     "設定",
     `<h3>Worker 接続</h3>
-<p>初回は <a href="https://github.com/unconditioalLOVE/test/blob/main/README.md">設置手順</a> に従ってWorkerを公開し、Secretsに APP_SECRET と利用するサービスの認証情報を登録してください。信頼できる自分のURLだけを指定してください。</p>
+<p>初回は <a href="https://github.com/unconditioalLOVE/test/blob/main/README.md">設置手順</a> に従ってWorkerを公開し、Secretsに APP_SECRET（Groq・Geminiを使う場合は各APIキーも）を登録してください。信頼できる自分のURLだけを指定してください。</p>
 <input id="url" type="url" placeholder="https://….workers.dev" value="${esc(s.url)}"><input id="pass" type="password" autocomplete="off" placeholder="APP_SECRET（再読込で消去）"><button id="connect">接続状態を確認</button>
 <h3>API接続管理</h3><p>許可したサービスには会話・人格・入力文が送信されます。自動切り替え時には別の会社にも送信されます。</p>
-${s.order.map((p) => `<article><label><input type="checkbox" id="${p}" ${s.enabled[p] ? "checked" : ""}> ${names[p]} に送信を許可</label><small>${!secret ? "未接続" : connected.includes(p) ? "認証情報あり・テスト可能" : "未設定"}</small><details><summary>設定方法</summary>${setup[p]}</details></article>`).join("")}
+${s.order.map((p) => `<article><label><input type="checkbox" id="${p}" ${s.enabled[p] ? "checked" : ""}> ${names[p]} に送信を許可</label><small>${!secret ? "未接続" : connected.includes(p) ? "設定済み・テスト可能" : "未設定"}</small><details><summary>設定方法</summary>${setup[p]}</details></article>`).join("")}
 <h3>AI設定</h3>
 ${Object.keys(roles)
   .map(

@@ -15,7 +15,7 @@ npx wrangler@4 secret put APP_SECRET
 
 2. APP_SECRET にはパスワード管理アプリ等で生成した十分長いランダムな英数字を入力し、自分だけで保管します。未登録の間は API 呼び出しが拒否されます。次のうち利用するサービスだけ、各コマンドのプロンプトで値を入力します。
 
-- [Cloudflare](https://dash.cloudflare.com/) の対象アカウント概要の ID を `npx wrangler@4 secret put ACCOUNT_ID` で登録します。マイプロフィール → API トークン → カスタムトークンで対象アカウントの Workers AI 読み取り・編集を許可し、`npx wrangler@4 secret put CF_TOKEN` で登録します。
+- Cloudflare は Workers AI の AI バインディングを自動設定します。APP_SECRET だけで使えます。旧設定の CF_TOKEN と ACCOUNT_ID は不要です。
 - [Groq](https://console.groq.com/keys) でキーを作成し `npx wrangler@4 secret put GROQ_KEY` で登録します。
 - [Gemini](https://aistudio.google.com/apikey) でキーを作成し `npx wrangler@4 secret put GEMINI_KEY` で登録します。
 
