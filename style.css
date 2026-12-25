@@ -1470,3 +1470,13 @@ svg[id],
 .calendar-icon-box {
   cursor: pointer;
 }
+#chat-screen.active ~ .tab-bar {
+  display: none;
+}
+@media (max-width: 380px) {
+  .tab-item-inner {
+    min-width: 0;
+    width: 100%;
+    padding-inline: 0;
+  }
+}

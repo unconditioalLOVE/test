@@ -4,7 +4,7 @@
     name="viewport"
     content="width=device-width,initial-scale=1,viewport-fit=cover"
   /><meta name="theme-color" content="#111111" /><title>Talkmate｜英会話</title
-  ><link rel="stylesheet" href="./style.css?v=like1" />
+  ><link rel="stylesheet" href="./style.css?v=like2" />
   <body>
     <main class="container">
       <div class="screen active" id="home-screen">
@@ -222,6 +222,79 @@
           </button>
         </div>
       </div>
+      <div class="tab-bar" id="main-tab-bar">
+        <div class="tab-item" id="tab-home">
+          <div class="tab-item-inner">
+            <div class="tab-ico-wrap">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path
+                  d="M3.9 11.15 L12 3.45 L20.1 11.15 V18.7 C20.1 20.4 18.85 21.6 17.1 21.6 H6.9 C5.15 21.6 3.9 20.4 3.9 18.7 Z"
+                />
+                <path d="M11 21.6 V17.95 H13 V21.6" />
+              </svg>
+            </div>
+            <span>ホーム</span>
+          </div>
+        </div>
+        <div class="tab-item active" id="tab-talk">
+          <div class="tab-item-inner">
+            <div class="tab-ico-wrap">
+              <svg viewBox="0 0 24 24" class="tab-icon-fill" aria-hidden="true">
+                <path
+                  fill-rule="evenodd"
+                  d="M12 2.2c5.95 0 10.05 4.05 10.05 9.05 0 4.72-3.82 8.55-8.85 8.95-.4 1.05-1.35 2.15-2.85 2.7-.32.12-.62-.2-.48-.5.42-.88.72-1.7.82-2.22C5.85 19.5 1.95 15.85 1.95 11.25 1.95 6.25 6.05 2.2 12 2.2zM8.1 10.4a1.3 1.3 0 1 0 0 2.6 1.3 1.3 0 0 0 0-2.6zm3.9 0a1.3 1.3 0 1 0 0 2.6 1.3 1.3 0 0 0 0-2.6zm3.9 0a1.3 1.3 0 1 0 0 2.6 1.3 1.3 0 0 0 0-2.6z"
+                />
+              </svg>
+              <span class="tab-badge" id="tab-talk-badge"></span>
+            </div>
+            <span>トーク</span>
+          </div>
+        </div>
+        <div class="tab-item">
+          <div class="tab-item-inner">
+            <div class="tab-ico-wrap">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <rect x="3.55" y="7.2" width="16.9" height="14.15" rx="3.6" />
+                <path
+                  d="M9.15 7.2 V5.45 C9.15 3.85 10.25 2.95 12 2.95 C13.75 2.95 14.85 3.85 14.85 5.45 V7.2"
+                />
+              </svg>
+              <span class="tab-dot"></span>
+            </div>
+            <span>英訳帳</span>
+          </div>
+        </div>
+        <div class="tab-item">
+          <div class="tab-item-inner">
+            <div class="tab-ico-wrap">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <rect x="3.2" y="3.15" width="17.6" height="17.7" rx="4.3" />
+                <path d="M7.7 8.7 H16.3" />
+                <path d="M7.7 12 H16.3" />
+                <path d="M7.7 15.3 H16.3" />
+              </svg>
+              <span class="tab-dot"></span>
+            </div>
+            <span>添削履歴</span>
+          </div>
+        </div>
+        <div class="tab-item">
+          <div class="tab-item-inner">
+            <div class="tab-ico-wrap">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <rect x="2.95" y="2.95" width="7.7" height="7.7" rx="2.3" />
+                <path
+                  class="tab-icon-solid"
+                  d="M15.35 3.1 h2.55 v2.55 h2.55 v2.55 h-2.55 v2.55 h-2.55 v-2.55 h-2.55 V5.65 h2.55 z"
+                />
+                <rect x="2.95" y="13.35" width="7.7" height="7.7" rx="2.3" />
+                <rect x="13.35" y="13.35" width="7.7" height="7.7" rx="2.3" />
+              </svg>
+            </div>
+            <span>AI設定</span>
+          </div>
+        </div>
+      </div>
       <div class="settings-sheet-overlay" id="overlay">
         <div class="settings-sheet" role="dialog" aria-modal="true">
           <div class="settings-sheet-handle"></div>
@@ -235,6 +308,6 @@
       <button hidden id="toast"></button>
       <output id="switchNotice" hidden></output>
     </main>
-    <script type="module" src="./app.js?v=like1"></script>
+    <script type="module" src="./app.js?v=like2"></script>
   </body>
 </html>

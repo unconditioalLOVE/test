@@ -723,3 +723,54 @@ function showSwitch(p) {
   clearTimeout(switchTimer);
   switchTimer = setTimeout(() => (el.hidden = true), 4000);
 }
+
+const tabs = document.querySelectorAll(".tab-item");
+tabs[0].onclick = () =>
+  sheet(
+    "ホーム",
+    `<article>友だち　${s.friends.length}人</article><button id="allFriends">友だち一覧</button><button id="newFriend">友だちを追加</button><button id="preferences">AI設定・利用状況</button>`,
+  );
+$("panel").addEventListener("click", (e) => {
+  if (e.target.id === "allFriends") {
+    close();
+    $("nav-friends-tab").click();
+  }
+  if (e.target.id === "newFriend") create();
+  if (e.target.id === "preferences") settings();
+});
+tabs[1].onclick = () => {
+  $("search").value = "";
+  $("talks").click();
+  $("home").scrollTop = 0;
+};
+tabs[2].onclick = () =>
+  sheet(
+    "英訳帳",
+    s.friends
+      .flatMap((f) =>
+        (f.translations || [])
+          .slice()
+          .reverse()
+          .map(
+            ([ja, en]) =>
+              `<article><small>${esc(f.name)}</small>${esc(en)}<p>${esc(ja)}</p></article>`,
+          ),
+      )
+      .join("") || "日本語を英訳するとここに保存されます。",
+  );
+tabs[3].onclick = () =>
+  sheet(
+    "添削履歴",
+    s.friends
+      .flatMap((f) =>
+        f.log
+          .filter((m) => m.note)
+          .reverse()
+          .map(
+            (m) =>
+              `<article><small>${esc(f.name)}　${date(m.at)}</small>${esc(m.text)}<small>→ ${esc(m.fixed)}</small><p>${esc(m.note)}</p></article>`,
+          ),
+      )
+      .join("") || "まだ添削はありません",
+  );
+tabs[4].onclick = settings;
