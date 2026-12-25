@@ -1480,3 +1480,30 @@ svg[id],
     padding-inline: 0;
   }
 }
+.avatar,
+.item-avatar {
+  background-position: center;
+  background-size: cover;
+}
+#preview {
+  height: 68px;
+  width: 68px;
+}
+.pick {
+  position: relative;
+  overflow: hidden;
+  background: #303032;
+  padding: 10px;
+  border-radius: 13px;
+  color: var(--bubble-me);
+}
+#overlay .pick input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  height: 100%;
+  cursor: pointer;
+}
+#overlay #clearPhoto {
+  font-size: 13px;
+}

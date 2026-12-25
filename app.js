@@ -149,9 +149,11 @@ function list() {
       })
       .join("") ||
       `<div class="empty-state"><div class="empty-title">${q ? "検索結果がありません" : friendsTab ? "友だちがいません" : "トークを始めよう！"}</div>${friendsTab || q ? "" : '<div class="empty-desc">以下のボタンからトークを開始できます。</div>'}<button class="action-button" id="first">${friendsTab ? "友だちを追加" : "トークルームを作成"}</button></div>`);
-  document
-    .querySelectorAll(".friend")
-    .forEach((b, i) => (b.onclick = () => open(rows[i])));
+  document.querySelectorAll(".friend").forEach((b, i) => {
+    const f = rows[i];
+    showAvatar(b.querySelector(".item-avatar"), f.photo, f.icon);
+    b.onclick = () => open(f);
+  });
   if ($("first")) $("first").onclick = create;
   if ($("tip"))
     document.querySelector(".news-ad-hide").onclick = () => {
@@ -232,6 +234,8 @@ async function showHints() {
   const context = JSON.stringify({
     friend: f.name,
     personality: f.persona,
+    relationship: f.relation,
+    speakingStyle: f.tone,
     topic: f.theme,
     recent: recentTurns(f.log),
   });
@@ -286,7 +290,7 @@ async function showHints() {
 $("themeBtn").onclick = $("plus-btn").onclick = (event) => {
   sheet(
     "トーク",
-    `会話テーマ<select id="theme">${options(themes, friend.theme)}</select>${event.currentTarget.id === "plus-btn" ? '<button id="hint">会話のヒント</button>' : ""}<button id="english">日本語を英訳</button><button id="review">添削履歴</button><button id="config">AI設定</button>`,
+    `会話テーマ<select id="theme">${options(themes, friend.theme)}</select>${event.currentTarget.id === "plus-btn" ? '<button id="hint">会話のヒント</button>' : ""}<button id="english">日本語を英訳</button><button id="review">添削履歴</button><button id="profile">友だちのプロフィール</button><button id="config">AI設定</button>`,
   );
   if ($("hint")) $("hint").onclick = showHints;
   $("theme").onchange = () => {
@@ -299,6 +303,7 @@ $("themeBtn").onclick = $("plus-btn").onclick = (event) => {
     $("translate").click();
   };
   $("review").onclick = () => $("historyBtn").click();
+  $("profile").onclick = () => profile(friend);
   $("config").onclick = settings;
 };
 $("emoji-icon").onclick = () => {
@@ -322,21 +327,99 @@ $("emoji-icon").onclick = () => {
 $("back").onclick = () => open(null);
 $("add").onclick = create;
 function create() {
+  profile();
+}
+$("title").onclick = () => profile(friend);
+function showAvatar(el, photo, icon) {
+  el.textContent = photo ? "" : icon;
+  el.style.backgroundImage = photo ? `url("${photo}")` : "";
+}
+async function thumbnail(file) {
+  const url = URL.createObjectURL(file);
+  try {
+    const img = new Image();
+    img.src = url;
+    await img.decode();
+    const w = img.naturalWidth,
+      h = img.naturalHeight,
+      size = Math.min(w, h);
+    const canvas = document.createElement("canvas");
+    canvas.width = canvas.height = 256;
+    const ctx = canvas.getContext("2d");
+    ctx.fillStyle = "#37414d";
+    ctx.fillRect(0, 0, 256, 256);
+    ctx.drawImage(
+      img,
+      (w - size) / 2,
+      (h - size) / 2,
+      size,
+      size,
+      0,
+      0,
+      256,
+      256,
+    );
+    return canvas.toDataURL("image/jpeg", 0.87);
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
+function profile(existing) {
+  const f = existing || { theme: themes[0], log: [], icon: "🐱" };
+  let photo = f.photo;
   sheet(
-    "友達を追加",
-    `アイコン<select id="icon">${options(["🐱", "🦊", "🐼", "🐶", "🐰", "🐧"])}</select>名前<input id="name" maxlength="30" placeholder="Alex">性格・関係・口調<textarea id="persona" maxlength="240" placeholder="明るい同級生。映画好きで、話し方はカジュアル。"></textarea><button class="primary" id="make">作成してトーク</button>`,
+    existing ? "友だちのプロフィール" : "友だちを追加",
+    `
+ <div class="row"><span id="preview" class="item-avatar"></span>
+ <label class="pick">画像を選ぶ<input type="file" id="photo" accept="image/*"></label>
+ <button id="clearPhoto">画像を外す</button></div>
+ <p>画像は中央を正方形に切り抜き、この端末に保存します。</p>
+ <label>画像なしのアイコン<select id="icon">${options(["🐱", "🦊", "🐼", "🐶", "🐰", "🐧"], f.icon)}</select></label>
+ <label>名前<input id="name" maxlength="30" value="${esc(f.name)}" placeholder="Alex"></label>
+ <label>性格・趣味<textarea rows="2" id="persona" maxlength="240" placeholder="人懐っこくて冗談好き。映画が好き。">${esc(f.persona)}</textarea></label>
+ <label>あなたとの関係性<input id="relation" maxlength="100" value="${esc(f.relation)}" placeholder="留学先で仲良くなった同級生"></label>
+ <label>口調・メッセージの癖<input id="tone" maxlength="120" value="${esc(f.tone)}" placeholder="短文でくだけた話し方。絵文字は少なめ"></label>
+ <button class="primary" id="make">${existing ? "保存" : "作成してトーク"}</button>`,
   );
-  $("make").onclick = () => {
+  const make = $("make"),
+    picker = $("photo");
+  const preview = () => {
+    showAvatar($("preview"), photo, $("icon").value);
+    $("clearPhoto").hidden = !photo;
+  };
+  preview();
+  $("icon").onchange = preview;
+  $("clearPhoto").onclick = () => {
+    photo = null;
+    preview();
+  };
+  picker.onchange = async () => {
+    const file = picker.files[0];
+    if (!file) return;
+    picker.disabled = make.disabled = $("clearPhoto").disabled = true;
+    try {
+      photo = await thumbnail(file);
+      if (make.isConnected) preview();
+    } catch {
+      notify("画像を読み込めません。JPEGまたはPNGをお試しください。");
+    } finally {
+      picker.value = "";
+      if (make.isConnected)
+        picker.disabled = make.disabled = $("clearPhoto").disabled = false;
+    }
+  };
+  make.onclick = () => {
     const name = $("name").value.trim();
     if (!name) return notify("名前を入力してください");
-    const f = {
+    Object.assign(f, {
       name,
+      photo,
       icon: $("icon").value,
       persona: $("persona").value.trim().replace(/\s+/g, " "),
-      theme: themes[0],
-      log: [],
-    };
-    s.friends.unshift(f);
+      relation: $("relation").value.trim(),
+      tone: $("tone").value.trim(),
+    });
+    if (!existing) s.friends.unshift(f);
     save();
     close();
     open(f);
@@ -358,6 +441,12 @@ function render(f) {
       );
     })
     .join("");
+  $("log")
+    .querySelectorAll(".avatar")
+    .forEach((el) => {
+      showAvatar(el, f.photo, f.icon);
+      el.onclick = () => profile(f);
+    });
   $("log")
     .querySelectorAll("button")
     .forEach((b, i) => (b.onclick = () => detail(f, f.log[i])));
@@ -538,6 +627,8 @@ async function run(f, m) {
   const context = JSON.stringify({
     friend: f.name,
     personality: f.persona,
+    relationship: f.relation,
+    speakingStyle: f.tone,
     topic: m.theme,
     summary,
     recent,
