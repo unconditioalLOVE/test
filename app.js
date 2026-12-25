@@ -268,8 +268,10 @@ $("calendar").onclick =
       q.oninput();
     };
 $("aiBtn").onclick = $("menu").onclick = settings;
+const japanese = /[\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Han}]/u;
 function recentTurns(log) {
   return log
+    .filter((x) => x.me || !japanese.test(x.text))
     .slice(-6)
     .map((x) => [x.me ? "user" : "friend", x.text.slice(0, 480)]);
 }
@@ -411,7 +413,22 @@ async function thumbnail(file) {
     URL.revokeObjectURL(url);
   }
 }
+const genders = ["男性", "女性", "ノンバイナリー", "指定しない"];
+const advancedKeys = [
+  "myGender",
+  "relation",
+  "interests",
+  "level",
+  "initiative",
+];
 const groups = {
+  gender: ["相手の性別", genders, false, "相手の性別や代名詞"],
+  myGender: [
+    "相手から見たあなたの性別",
+    genders,
+    false,
+    "あなたの性別や代名詞",
+  ],
   persona: [
     "性格",
     [
@@ -443,6 +460,37 @@ const groups = {
     ],
     false,
     "例　留学先のルームメイト",
+  ],
+  interests: [
+    "共通の趣味",
+    [
+      "映画",
+      "ドラマ",
+      "音楽",
+      "ゲーム",
+      "旅行",
+      "料理",
+      "スポーツ",
+      "読書",
+      "アニメ",
+      "写真",
+      "カフェ巡り",
+      "ファッション",
+    ],
+    true,
+    "ほかの趣味を読点や改行で区切って追加",
+  ],
+  level: [
+    "英語の難しさ",
+    ["やさしい英語", "日常英会話", "ネイティブ同士"],
+    false,
+    "例　難しい単語は控えめに",
+  ],
+  initiative: [
+    "話題の振り方",
+    ["聞き役", "お互いに話す", "相手から積極的に"],
+    false,
+    "例　質問は控えめに",
   ],
   amount: [
     "返信の長さ",
@@ -477,10 +525,17 @@ const lengths = {
   ふつう: "1–2 sentences",
   長め: "3–5 conversational sentences",
 };
-function preferences(f) {
+function preferences(f, log = f.log) {
   const combine = (k) =>
     [...(f.picks?.[k] || []), f[k]].filter(Boolean).join("、") || undefined;
   return {
+    friendGender: combine("gender"),
+    userGender: combine("myGender"),
+    userNickname: f.nickname || undefined,
+    avoidTopics: f.avoid || undefined,
+    englishLevel: combine("level"),
+    conversationStyle: combine("initiative"),
+    optionalSharedHobby: sharedHobby(f, log),
     personality: combine("persona"),
     relationship: combine("relation"),
     speakingStyle: combine("tone"),
@@ -488,8 +543,21 @@ function preferences(f) {
     replyLength: lengths[combine("amount")] || combine("amount"),
   };
 }
-function choiceFields(f) {
+function sharedHobby(f, log) {
+  const hobbies = [
+    ...(f.picks?.interests || []),
+    ...(f.interests || "").split(/[、,，\n]/),
+  ]
+    .map((x) => x.trim())
+    .filter(Boolean);
+  if (!hobbies.length) return;
+  const turns = log.filter((m) => m.me).length;
+  if (turns % 8 !== 3) return;
+  return hobbies[Math.floor(turns / 8) % hobbies.length];
+}
+function choiceFields(f, advanced = false) {
   return Object.entries(groups)
+    .filter(([key]) => advancedKeys.includes(key) === advanced)
     .map(([key, [title, choices, multi, example]]) => {
       const active = f.picks?.[key] || [];
       const custom = !!f[key];
@@ -526,7 +594,11 @@ function saveChoices() {
       group.querySelectorAll("button[aria-pressed=true]:not(:last-child)"),
       (b) => b.textContent,
     );
-    values[key] = $(key).hidden ? "" : $(key).value.trim().replace(/\s+/g, " ");
+    values[key] = $(key).hidden
+      ? ""
+      : $(key)
+          .value.trim()
+          .replace(/\s*\n+\s*/g, key === "interests" ? "、" : " ");
   });
   return values;
 }
@@ -543,6 +615,12 @@ function profile(existing) {
  <label>画像なしのアイコン<select id="icon">${options(["🐱", "🦊", "🐼", "🐶", "🐰", "🐧"], f.icon)}</select></label>
  <label>名前<input id="name" maxlength="30" value="${esc(f.name)}" placeholder="Alex"></label>
  ${choiceFields(f)}
+ <details id="advanced"><summary>高度な設定</summary>
+ <p>この友だちだけに適用します。共通の趣味は話の流れに合うときだけ使います。</p>
+ <label>あなたの呼び名<input id="nickname" maxlength="32" placeholder="例　Yu" value="${esc(f.nickname)}"></label>
+ ${choiceFields(f, true)}
+ <label>避けたい話題<input id="avoid" maxlength="100" placeholder="例　仕事の話、恋愛相談" value="${esc(f.avoid)}"></label>
+ </details>
  <button class="primary" id="make">${existing ? "保存" : "作成してトーク"}</button>`,
   );
   bindChoices();
@@ -580,6 +658,8 @@ function profile(existing) {
       name,
       photo,
       icon: $("icon").value,
+      nickname: $("nickname").value.trim(),
+      avoid: $("avoid").value.trim(),
       ...saveChoices(),
     });
     if (!existing) s.friends.unshift(f);
@@ -656,6 +736,7 @@ $("historyBtn").onclick = () =>
       .join("") || "まだ添削はありません",
   );
 const errors = {
+  language: "英語の返信を取得できませんでした。もう一度お試しください",
   login: "Workerの合言葉を確認してください",
   auth: "APIの認証に失敗しました。WorkerのSecretsを確認してください",
   binding: "CloudflareのWorkers AIへのアクセス権限を確認してください",
@@ -697,6 +778,15 @@ function ai(task, input, testing) {
     );
   return pending.get(key);
 }
+function hasJapanese(task, result) {
+  if (task === "chat" || task === "both")
+    return [result?.reply, result?.reaction, result?.afterthought].some(
+      (x) => typeof x === "string" && japanese.test(x),
+    );
+  if (task === "hint" && Array.isArray(result?.ideas))
+    return result.ideas.some((x) => japanese.test(x?.en));
+  return task === "translate" && japanese.test(result?.english);
+}
 async function request(task, input, testing) {
   const role =
     testing || (task === "chat" || task === "both" ? "chat" : "check");
@@ -713,7 +803,22 @@ async function request(task, input, testing) {
   for (const p of list) {
     if (!s.enabled[p] || !connected.includes(p)) continue;
     if (!testing && s.auto && s.until[p] > Date.now()) continue;
-    const data = await post({ task, p, input, native, model: model(role, p) });
+    const payload = { task, p, input, native, model: model(role, p) };
+    let data = await post(payload);
+    if (!data.error && hasJapanese(task, data.result)) {
+      s.events.push({
+        at: Date.now(),
+        task,
+        p,
+        tokens: data.tokens,
+        error: "language",
+      });
+      save();
+      if (!s.enabled[p]) throw Error("送信許可が解除されました");
+      data = await post({ ...payload, englishRetry: true });
+      if (!data.error && hasJapanese(task, data.result))
+        data.error = "language";
+    }
     const event = {
       at: Date.now(),
       task,
@@ -856,7 +961,7 @@ async function run(f, m) {
     );
   const context = JSON.stringify({
     friend: f.name,
-    ...preferences(f),
+    ...preferences(f, prior),
     allowBurst,
     wordBudget,
     topic: m.theme,
@@ -884,6 +989,15 @@ async function run(f, m) {
       m.fixed = r.fixed;
       m.note = r.note;
       m.grade = gradeFor(r, m.text);
+      const spacing = (t) => t.replace(/,\s*/g, ", ").trim();
+      if (
+        r.fixed !== m.text &&
+        spacing(r.fixed).toLowerCase() === spacing(m.text).toLowerCase()
+      ) {
+        m.grade = "ok";
+        m.fixed = spacing(m.text);
+        m.note = "自然な表現です。";
+      }
       if (friend === f)
         notify(
           grades[m.grade] + "　" + m.fixed + "\n" + m.note,
