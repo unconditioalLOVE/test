@@ -19,7 +19,7 @@ npx wrangler@4 secret put APP_SECRET
 - [Groq](https://console.groq.com/keys) でキーを作成し `npx wrangler@4 secret put GROQ_KEY` で登録します。
 - [Gemini](https://aistudio.google.com/apikey) でキーを作成し `npx wrangler@4 secret put GEMINI_KEY` で登録します。
 
-3. Pages の ⚙ で deploy 時の自分の https://…workers.dev と APP_SECRET を入力して接続します。API キーを画面に入力しないでください。合言葉はページを再読み込みするたびに必要です。各社への送信を許可し、会話と添削それぞれでモデルを指定して接続テストを実行します。テストも利用枠を消費します。
+3. Pages の検索欄右側のAIアイコン、またはトーク右上のメニューで deploy 時の自分の https://…workers.dev と APP_SECRET を入力して接続します。API キーを画面に入力しないでください。合言葉はページを再読み込みするたびに必要です。各社への送信を許可し、会話と添削それぞれでモデルを指定して接続テストを実行します。テストも利用枠を消費します。
 4. ＋ で友達を作成します。日本語は英訳してから送信します。英文をタップすると解説や失敗時の再試行ができます。節約モードでは会話用モデルが添削も行います。
 
 ## 利用制限と保存

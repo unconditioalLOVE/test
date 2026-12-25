@@ -89,39 +89,171 @@ const options = (items, value, label = (x) => x) =>
         `<option value="${esc(x)}" ${x === value ? "selected" : ""}>${esc(label(x))}</option>`,
     )
     .join("");
+let friendsTab = false;
+const time = (t) =>
+  new Date(t).toLocaleTimeString("ja", { hour: "2-digit", minute: "2-digit" });
 function open(f) {
   friend = f;
-  $("back").hidden = $("room").hidden = !f;
-  $("home").hidden = $("add").hidden = !!f;
-  $("title").textContent = f ? f.icon + " " + f.name : "Talkmate";
+  $("home-screen").classList.toggle("active", !f);
+  $("chat-screen").classList.toggle("active", !!f);
   if (f) {
-    $("theme").innerHTML = options(themes, f.theme);
+    $("title").textContent = f.name;
     $("draft").value = f.draft || "";
     grow();
     render(f);
-  } else {
-    $("home").innerHTML =
-      "<h3>トーク　" +
-      s.friends.length +
-      "</h3>" +
-      s.friends
-        .map(
-          (x) =>
-            `<button class="row friend"><span class="avatar">${x.icon}</span><div class="grow"><b>${esc(x.name)}</b><p>${esc(x.log.at(-1)?.text || x.theme)}</p></div></button>`,
-        )
-        .join("") +
-      (s.friends.length
-        ? ""
-        : '<div class="hero"><i>Hi!</i><h2>英語で、ちょっとおしゃべり。</h2><p>名前と性格を決めて、AIの友達を作ろう。<br>英文の添削はトークの上に届きます。</p><button class="primary" id="first">＋ 友達を作る</button></div>');
-    document
-      .querySelectorAll(".friend")
-      .forEach((b, i) => (b.onclick = () => open(s.friends[i])));
-    if ($("first")) $("first").onclick = create;
-  }
+  } else list();
 }
-$("theme").onchange = () => {
-  friend.theme = $("theme").value;
-  save();
+function list() {
+  $("nav-talks-tab").classList.toggle("is-on", !friendsTab);
+  $("nav-friends-tab").classList.toggle("is-on", friendsTab);
+  const q = $("search").value.trim().toLowerCase();
+  const rows = s.friends.filter(
+    (f) =>
+      !q ||
+      f.name.toLowerCase().includes(q) ||
+      f.log.some((m) => m.text.toLowerCase().includes(q)),
+  );
+  if (!friendsTab)
+    rows.sort((a, b) => (b.log.at(-1)?.at || 0) - (a.log.at(-1)?.at || 0));
+  $("home").innerHTML =
+    (friendsTab
+      ? `<div class="section-header">友だち (${rows.length}人)</div>`
+      : s.hideTip || q
+        ? ""
+        : `<div class="news-ad" id="tip">
+<div class="news-ad-body"><div class="news-ad-title">週末の予定を英語で話そう<br>“Any plans for the weekend?”</div><div class="news-ad-meta"><i class="news-ad-info">i</i>今日のひとこと</div></div>
+      <div class="news-ad-thumb-wrap">
+        <svg class="news-ad-thumb" viewBox="0 0 108 80" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" preserveAspectRatio="xMidYMid slice">
+          <defs>
+            <linearGradient id="poi-ad-grad" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0" stop-color="#6eb6ff"/>
+              <stop offset="0.55" stop-color="#f0b27a"/>
+              <stop offset="1" stop-color="#e07a5f"/>
+            </linearGradient>
+          </defs>
+          <rect width="108" height="80" fill="url(#poi-ad-grad)"/>
+          <circle cx="80" cy="22" r="12" fill="#ffe08a"/>
+          <path d="M0 50 C22 42 38 58 56 48 C74 38 90 52 108 44 V80 H0 Z" fill="#3d6b4f"/>
+          <path d="M0 62 C26 54 48 70 70 58 C86 50 98 62 108 56 V80 H0 Z" fill="#2c4f3a"/>
+        </svg>
+        <button type="button" class="news-ad-hide"  aria-label="非表示">
+          <svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="5.4" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M4.2 4.2l7.6 7.6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+        </button>
+      </div>
+
+</div>`) +
+    (rows
+      .map((f) => {
+        const m = f.log.at(-1);
+        return `<button class="list-item friend"><span class="item-avatar">${esc(f.icon)}</span><div class="item-info"><div class="item-name-row"><div class="item-name"><span class="item-name-text">${esc(f.name)}</span></div><span class="item-time">${m && !friendsTab ? time(m.at) : ""}</span></div><div class="item-preview-row"><div class="item-sub">${esc(friendsTab ? f.persona : m?.text || f.theme)}</div></div></div></button>`;
+      })
+      .join("") ||
+      `<div class="empty-state"><div class="empty-title">${q ? "検索結果がありません" : friendsTab ? "友だちがいません" : "トークを始めよう！"}</div>${friendsTab || q ? "" : '<div class="empty-desc">以下のボタンからトークを開始できます。</div>'}<button class="action-button" id="first">${friendsTab ? "友だちを追加" : "トークルームを作成"}</button></div>`);
+  document
+    .querySelectorAll(".friend")
+    .forEach((b, i) => (b.onclick = () => open(rows[i])));
+  if ($("first")) $("first").onclick = create;
+  if ($("tip"))
+    document.querySelector(".news-ad-hide").onclick = () => {
+      s.hideTip = true;
+      save();
+      list();
+    };
+}
+$("search").oninput = list;
+$("talks").onclick = $("nav-talks-tab").onclick = () => {
+  friendsTab = false;
+  list();
+};
+$("nav-friends-tab").onclick = () => {
+  friendsTab = true;
+  list();
+};
+document
+  .querySelectorAll(".calendar-date")
+  .forEach((el) => (el.textContent = new Date().getDate()));
+$("calendar").onclick =
+  $("dates").onclick =
+  $("find").onclick =
+    (e) => {
+      const byDate = e.currentTarget.id !== "find";
+      sheet(
+        byDate ? "日付で探す" : "トーク内検索",
+        '<input id="query" type="' +
+          (byDate ? "date" : "search") +
+          '"><div id="matches"></div>',
+      );
+      const q = $("query");
+      if (byDate)
+        q.valueAsDate = new Date(
+          Date.now() - new Date().getTimezoneOffset() * 60000,
+        );
+      q.oninput = () => {
+        const found = (friend ? [friend] : s.friends).flatMap((f) =>
+          f.log
+            .filter((m) =>
+              byDate
+                ? date(m.at) === date(q.value + "T12:00")
+                : m.text.toLowerCase().includes(q.value.toLowerCase()),
+            )
+            .map((m) => ({ f, m })),
+        );
+        $("matches").innerHTML =
+          found
+            .map(
+              ({ f, m }) =>
+                `<article><small>${esc(f.name)}　${time(m.at)}</small>${esc(m.text)}</article>`,
+            )
+            .join("") || "メッセージがありません";
+        Array.from($("matches").children).forEach(
+          (el, i) =>
+            (el.onclick = () => {
+              const { f, m } = found[i];
+              close();
+              open(f);
+              $("log")
+                .querySelectorAll(".msg")
+                [f.log.indexOf(m)].scrollIntoView({ block: "center" });
+            }),
+        );
+      };
+      q.oninput();
+    };
+$("aiBtn").onclick = $("menu").onclick = settings;
+$("themeBtn").onclick = $("plus-btn").onclick = () => {
+  sheet(
+    "トーク",
+    `会話テーマ<select id="theme">${options(themes, friend.theme)}</select><button id="english">日本語を英訳</button><button id="review">添削履歴</button><button id="config">AI設定</button>`,
+  );
+  $("theme").onchange = () => {
+    friend.theme = $("theme").value;
+    save();
+    close();
+  };
+  $("english").onclick = () => {
+    close();
+    $("translate").click();
+  };
+  $("review").onclick = () => $("historyBtn").click();
+  $("config").onclick = settings;
+};
+$("emoji-icon").onclick = () => {
+  sheet(
+    "絵文字",
+    '<div id="emojis">' +
+      Array.from("🙂😂😍😎🤔🥳😭😅👍👏🙏✨🔥🎉💚")
+        .map((x) => "<button>" + x + "</button>")
+        .join("") +
+      "</div>",
+  );
+  $("emojis").onclick = (e) => {
+    if (e.target.tagName === "BUTTON") {
+      draft.value += e.target.textContent;
+      draft.oninput();
+      close();
+      draft.focus();
+    }
+  };
 };
 $("back").onclick = () => open(null);
 $("add").onclick = create;
@@ -150,16 +282,17 @@ const busy = new Set();
 function render(f) {
   if (!friend) return open(null);
   if (friend !== f) return;
-  $("state").textContent = busy.has(f)
-    ? "処理中…"
-    : !secret
-      ? "⚙ 設定でWorkerに接続してください"
-      : "吹き出しをタップして文法・語彙を確認";
+  $("state").textContent = busy.has(f) ? "返信を生成中…" : "";
   $("log").innerHTML = f.log
-    .map(
-      (m) =>
-        `<div class="msg ${m.me ? "me" : ""}"><button>${esc(m.text)}</button><time>${new Date(m.at).toLocaleTimeString("ja", { hour: "2-digit", minute: "2-digit" })}${m.note ? " ✓" : ""}</time></div>`,
-    )
+    .map((m, i) => {
+      const divider = !i || date(f.log[i - 1].at) !== date(m.at);
+      return (
+        (divider
+          ? `<div class="date-divider-msg">${date(m.at) === date(Date.now()) ? "今日" : date(m.at)}</div>`
+          : "") +
+        `<div class="msg msg-group ${m.me ? "me" : "partner"}">${m.me ? "" : '<span class="avatar">' + esc(f.icon) + "</span>"}<div class="msg-content"><button class="msg-bubble">${esc(m.text)}</button></div><div class="msg-meta">${m.replied ? "既読<br>" : ""}${time(m.at)}</div></div>`
+      );
+    })
     .join("");
   $("log")
     .querySelectorAll("button")
@@ -215,7 +348,7 @@ const errors = {
 };
 async function post(body) {
   if (!s.url || !secret)
-    throw Error("⚙ 設定でWorker URLと合言葉を入力してください");
+    throw Error("右上のメニュー／AI設定でWorker URLと合言葉を入力してください");
   try {
     const r = await fetch(s.url, {
       method: "POST",
@@ -367,7 +500,17 @@ async function run(f, m) {
   if (failed) notify(failed.reason.message + "（吹き出しから再試行）");
 }
 const draft = $("draft");
+function updateSend() {
+  const active = !!draft.value || document.activeElement === draft;
+  $("send").classList.toggle("active-blue", active);
+  $("send-mic-svg").innerHTML = active ? SEND_SVG : MIC_SVG;
+}
+const MIC_SVG =
+  '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3"/>';
+const SEND_SVG = '<path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z"/>';
+draft.onfocus = draft.onblur = updateSend;
 function grow() {
+  updateSend();
   draft.style.height = "auto";
   draft.style.height = Math.min(110, draft.scrollHeight) + "px";
 }
@@ -379,7 +522,22 @@ draft.oninput = () => {
 $("send").onclick = () => {
   const f = friend,
     text = draft.value.trim();
-  if (!text) return;
+  if (!text) {
+    const Speech = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!Speech) return notify("キーボードの音声入力をご利用ください");
+    const mic = new Speech();
+    mic.lang = "en-US";
+    mic.onresult = (e) => {
+      if (friend === f) {
+        draft.value = e.results[0][0].transcript;
+        draft.oninput();
+      }
+    };
+    mic.onerror = () =>
+      notify("音声入力が使えません。マイクの権限を確認してください");
+    mic.start();
+    return;
+  }
   if (!secret) return settings();
   if (busy.has(f)) return notify("前の返信を待ってください");
   if (/[ぁ-んァ-ン一-龥]/.test(text)) return $("translate").click();

@@ -4,36 +4,224 @@
     name="viewport"
     content="width=device-width,initial-scale=1,viewport-fit=cover"
   /><meta name="theme-color" content="#111111" /><title>Talkmate｜英会話</title
-  ><link rel="stylesheet" href="./style.css" />
+  ><link rel="stylesheet" href="./style.css?v=like1" />
   <body>
-    <main>
-      <header>
-        <button id="back" aria-label="戻る">‹</button
-        ><strong id="title">Talkmate</strong
-        ><button id="add" aria-label="友達を追加">＋</button
-        ><button id="gear" aria-label="設定">⚙</button>
-      </header>
-      <section id="home"></section>
-      <section id="room" hidden>
-        <div class="row strip">
-          テーマ<select id="theme"></select
-          ><button id="historyBtn">添削履歴</button>
+    <main class="container">
+      <div class="screen active" id="home-screen">
+        <div class="top-header">
+          <div class="top-header-left tl-seg" id="tl-seg">
+            <button type="button" class="tl-seg-btn is-on" id="nav-talks-tab">
+              トーク<span class="tl-chev"></span>
+            </button>
+            <button type="button" class="tl-seg-btn" id="nav-friends-tab">
+              友だち
+            </button>
+          </div>
+          <div class="top-header-icons tl-icon-capsule">
+            <span
+              class="tl-icon"
+              id="gear"
+              role="button"
+              tabindex="0"
+              title="AI設定"
+            >
+              <svg class="tl-filled" viewBox="0 0 24 24" aria-hidden="true">
+                <circle
+                  cx="11.1"
+                  cy="12.4"
+                  r="8.0"
+                  fill="currentColor"
+                  stroke="none"
+                />
+                <circle cx="8.5" cy="11.4" r="1.25" fill="#111" stroke="none" />
+                <circle
+                  cx="13.7"
+                  cy="11.4"
+                  r="1.25"
+                  fill="#111"
+                  stroke="none"
+                />
+                <path
+                  d="M8.6 14.1c.8 1.25 2.4 1.85 3.7 1.2 1.2-.55 1.9-1.4 2.2-1.85"
+                  fill="none"
+                  stroke="#111"
+                  stroke-width="1.2"
+                  stroke-linecap="round"
+                />
+                <path
+                  fill="currentColor"
+                  stroke="none"
+                  d="M17.6 3.6l.95 2.35 2.35.95-2.35.95-.95 2.35-.95-2.35-2.35-.95 2.35-.95z"
+                />
+              </svg>
+              <span class="tl-dot"></span>
+            </span>
+            <span
+              class="tl-icon"
+              id="calendar"
+              role="button"
+              tabindex="0"
+              title="カレンダー"
+            >
+              <div class="tl-cal">
+                <span class="tl-cal-date calendar-date">18</span>
+              </div>
+            </span>
+            <span
+              class="tl-icon"
+              id="talks"
+              role="button"
+              tabindex="0"
+              title="トーク"
+            >
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path
+                  d="M4.2 5.2h11.2c1.2 0 2.1.95 2.1 2.15v5.6c0 1.2-.9 2.15-2.1 2.15H9.6L4.2 18V7.35C4.2 6.15 5.1 5.2 6.3 5.2z"
+                />
+                <path
+                  d="M17.6 10.6v3.4c0 1.15.85 2.05 2 2.05h.8l1.4 1.5v-6.9c0-1.15-.9-2.05-2.05-2.05"
+                />
+              </svg>
+              <span class="tl-dot"></span>
+            </span>
+            <span
+              class="tl-icon"
+              id="add"
+              role="button"
+              tabindex="0"
+              title="追加"
+            >
+              <svg class="tl-plus-svg" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M12 5v14M5 12h14" />
+              </svg>
+            </span>
+          </div>
         </div>
-        <div id="log"></div>
-        <div id="composer">
-          <small id="state"></small>
-          <div class="row">
-            <button id="translate">英訳</button
-            ><textarea
+
+        <div class="search-bar-container">
+          <div class="search-box">
+            <svg viewBox="0 0 24 24">
+              <circle cx="10.5" cy="10.5" r="7.5" />
+              <path d="M16 16l5.5 5.5" />
+            </svg>
+            <input
+              class="search-label"
+              type="search"
+              id="search"
+              placeholder="検索"
+              aria-label="検索"
+            />
+          </div>
+          <button
+            type="button"
+            class="tl-ai-btn"
+            id="aiBtn"
+            title="AI設定"
+            aria-label="AI"
+          >
+            <svg viewBox="0 0 38 38" aria-hidden="true">
+              <defs>
+                <linearGradient id="tl-ai-grad" x1="0" y1="0" x2="1" y2="1">
+                  <stop offset="0" stop-color="#7ec8ff" />
+                  <stop offset="0.45" stop-color="#7a6bff" />
+                  <stop offset="1" stop-color="#d070ff" />
+                </linearGradient>
+              </defs>
+              <circle cx="19" cy="19" r="17.5" fill="url(#tl-ai-grad)" />
+              <circle
+                cx="19"
+                cy="19"
+                r="17.5"
+                fill="none"
+                stroke="rgba(255,255,255,0.35)"
+                stroke-width="1.2"
+              />
+              <ellipse cx="19" cy="20" rx="9.2" ry="9.6" fill="#5b4fe0" />
+              <ellipse cx="15.2" cy="17.6" rx="2.6" ry="3.3" fill="#ffffff" />
+              <ellipse cx="22.8" cy="17.6" rx="2.6" ry="3.3" fill="#ffffff" />
+              <ellipse cx="15.6" cy="18.1" rx="1.15" ry="1.5" fill="#2a2150" />
+              <ellipse cx="23.2" cy="18.1" rx="1.15" ry="1.5" fill="#2a2150" />
+            </svg>
+          </button>
+        </div>
+
+        <div class="content-body" id="home"></div>
+      </div>
+      <div class="screen" id="chat-screen">
+        <div class="header" id="normal-header">
+          <div class="header-left">
+            <svg id="back" class="back-btn" viewBox="0 0 24 24">
+              <path d="M15 4.5 7.5 12 15 19.5" />
+            </svg>
+            <span class="partner-name" id="title">ユーザー</span>
+          </div>
+          <div class="header-icons">
+            <svg id="find" class="header-icon-svg" viewBox="0 0 24 24">
+              <circle cx="10.5" cy="10.5" r="7.5" />
+              <path d="M16 16l5.5 5.5" />
+              <path d="M10.5 6.5v4l2.6 1.6" />
+            </svg>
+            <svg
+              id="themeBtn"
+              class="header-icon-svg"
+              viewBox="0 0 24 24"
+              aria-label="会話テーマ"
+            >
+              <path d="M4 4H20V17H10L5 21V17H4Z M8 9H16 M8 13H13" />
+            </svg>
+            <div id="dates" class="calendar-icon-box">
+              <span class="calendar-date">31</span>
+            </div>
+            <svg
+              id="menu"
+              class="header-icon-svg header-icon-menu"
+              viewBox="0 0 24 24"
+            >
+              <path d="M5.3 6.15h15.7M5.3 12h15.7M5.3 17.85h15.7" />
+            </svg>
+          </div>
+        </div>
+        <div class="chat-wrap"><div class="chat-area" id="log"></div></div>
+        <small id="state"></small>
+        <div class="input-bar" id="input-bar">
+          <div class="input-icons-left">
+            <svg class="collapse-arrow" id="collapse-arrow" viewBox="0 0 24 24">
+              <path d="M9 5l7 7-7 7" />
+            </svg>
+            <svg class="tool-icon-svg" id="plus-btn" viewBox="0 0 24 24">
+              <path d="M12 3.5v17M3.5 12h17" />
+            </svg>
+            <button id="translate" aria-label="英訳">文<span>A</span></button>
+            <svg
+              id="historyBtn"
+              class="tool-icon-svg"
+              viewBox="0 0 24 24"
+              aria-label="添削履歴"
+            >
+              <rect x="3" y="3" width="18" height="18" rx="4" />
+              <path d="m7 12 3 3 7-7" />
+            </svg>
+          </div>
+          <div class="input-wrapper">
+            <textarea
+              class="text-input"
               id="draft"
               rows="1"
               maxlength="800"
-              placeholder="メッセージ"
-            ></textarea
-            ><button id="send" aria-label="送信">➤</button>
+              placeholder="Aa"
+            ></textarea>
+            <svg class="tool-icon-svg" id="emoji-icon" viewBox="0 0 24 24">
+              <circle cx="12" cy="12" r="9" />
+              <path d="M8.3 14c.9 1.5 2.1 2.2 3.7 2.2s2.8-.7 3.7-2.2" />
+              <circle cx="9" cy="10" r=".7" fill="#b7b7b7" />
+              <circle cx="15" cy="10" r=".7" fill="#b7b7b7" />
+            </svg>
           </div>
+          <button class="send-action-btn" id="send" aria-label="送信">
+            <svg viewBox="0 0 24 24" id="send-mic-svg"></svg>
+          </button>
         </div>
-      </section>
+      </div>
       <div class="settings-sheet-overlay" id="overlay">
         <div class="settings-sheet" role="dialog" aria-modal="true">
           <div class="settings-sheet-handle"></div>
@@ -47,6 +235,6 @@
       <button hidden id="toast"></button>
       <output id="switchNotice" hidden></output>
     </main>
-    <script type="module" src="./app.js"></script>
+    <script type="module" src="./app.js?v=like1"></script>
   </body>
 </html>
