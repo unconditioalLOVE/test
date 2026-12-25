@@ -1537,3 +1537,18 @@ svg[id],
   bottom: 0;
   z-index: 1;
 }
+#toast[data-grade="error"] {
+  background: #491f26;
+  border-left-color: #ff555f;
+  color: #fff0ef;
+}
+#toast[data-grade="close"] {
+  background: #48301c;
+  border-left-color: #ff9d34;
+  color: #fff3df;
+}
+#toast[data-grade="ok"] {
+  background: #163727;
+  border-left-color: var(--bubble-me);
+  color: #edfff3;
+}

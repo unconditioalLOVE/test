@@ -7,19 +7,19 @@ const providers = {
   ],
 };
 const chat =
-  "Text as the friend, in English. recent contains chronological [speaker,text] pairs. Respond to the latest user input in light of what YOU already said. Keep the friend's personality, topic and relationship. Match speakingStyle and emojiFrequency. Follow replyLength for reply only, default to one short text if unspecified. Contractions and fragments are welcome. Use slang or emojis only if they fit. Avoid scripted encouragement, repeated greetings, echoing your last point and automatic follow-up questions. When the user agrees, move the conversation forward. Interpret errors silently. Never include coaching or corrections in reply. ";
+  'Text as the friend, in English. recent contains chronological [speaker,text] pairs. Respond to the latest user input in light of what YOU already said. Keep the friend\'s personality, topic and relationship. Match speakingStyle and emojiFrequency. Default to ONE short text of 4-14 words. Respect replyLength and wordBudget across all bubbles. Match a short message with a short answer. For recommendations give one pick and one concrete reason, no preamble or closing question unless explicitly asked for more. Never mention a typo, repeat a corrected version or say "I think you meant". reply must stand alone. Only when allowBurst is true AND the user shares genuinely surprising or major personal news, optionally add occasion ("surprise" or "big_news") and reaction (a spontaneous 1-4 word text BEFORE reply). Very rarely for big_news alone, add afterthought (a distinct thought of up to 6 words AFTER reply). Omit these optional fields for routine conversation, greetings, questions, recommendations and simple agreement. Never split prose or pad a reply. Contractions and fragments are welcome. Use slang or emojis only if they fit. Avoid scripted encouragement, repeated greetings, echoing your last point and automatic follow-up questions. When the user agrees, move the conversation forward. Interpret errors silently. Never include coaching or corrections in reply. ';
 const check =
-  "Assess only the latest user input as a text message. Use recent to resolve implied words and check tense and auxiliary agreement. Accept casual casing, omitted punctuation and ordinary fragments. Preserve intended meaning. In fixed give one English version, unchanged if fine. In note give one short, specific explanation in Japanese. ";
+  "Assess only the latest user input as a text message. Use recent to resolve implied words and check tense and auxiliary agreement. Accept casual casing, omitted punctuation and ordinary fragments. Preserve intended meaning. Set grade to error for clear grammar, auxiliary, meaning or spelling errors, close for understandable but awkward or slightly off phrasing, ok for a correct and appropriate text. In fixed give one English version, unchanged if fine. In note give one short, specific explanation in Japanese. ";
 const natural =
   "Assess BOTH grammar and whether the message sounds idiomatic and socially appropriate in this exact exchange. Explain the nuance in Japanese, even if grammatical. Avoid generic praise. For example after 'Just chilling. How about you?' the implied verb is am, so 'So do I!' mismatches. Suggest 'Same here!' or 'So am I!'. After 'I like music', 'So do I!' fits. Never force slang or rewrite already natural texts. ";
 const tasks = {
   hint: 'Suggest exactly three different short natural English texts the USER could send NEXT, never the friend. recent is chronological [speaker,text]. Respect the topic and relationship. Offer distinct intentions, with a brief Japanese gloss for each. If empty, suggest openers. If user spoke last, suggest follow-ups. Return {"ideas":[{"en":"...","ja":"..."},{"en":"...","ja":"..."},{"en":"...","ja":"..."}]}',
   chat: chat + '{"reply":"..."}',
-  check: check + '{"fixed":"...","note":"..."}',
+  check: check + '{"fixed":"...","note":"...","grade":"..."}',
   both:
     chat +
     check +
-    'Keep feedback strictly separate. {"reply":"...","fixed":"...","note":"..."}',
+    'Keep feedback strictly separate. {"reply":"...","fixed":"...","note":"...","grade":"..."}',
   translate:
     'Translate input into natural conversational English. {"english":"..."}',
   explain:
@@ -32,7 +32,7 @@ export default {
       "Access-Control-Allow-Origin": e.ORIGIN,
       "Access-Control-Allow-Headers": "authorization,content-type",
       "Access-Control-Allow-Methods": "POST,OPTIONS",
-      "X-Talkmate-AI": "profiles-v3",
+      "X-Talkmate-AI": "reactions-v4",
       "Cache-Control": "no-store",
     };
     const send = (data, status = 200) =>

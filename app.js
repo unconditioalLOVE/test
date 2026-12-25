@@ -41,9 +41,10 @@ const esc = (x) =>
     .replaceAll("&", "&amp;")
     .replaceAll("<", "&lt;")
     .replaceAll('"', "&quot;");
-function notify(msg, click) {
+function notify(msg, click, grade = "") {
   clearTimeout(timer);
   const t = $("toast");
+  t.dataset.grade = grade;
   t.textContent = msg;
   t.hidden = false;
   t.onclick = () => {
@@ -551,7 +552,7 @@ function render(f) {
         (divider
           ? `<div class="date-divider-msg">${date(m.at) === date(Date.now()) ? "今日" : date(m.at)}</div>`
           : "") +
-        `<div class="msg msg-group ${m.me ? "me" : "partner"}">${m.me ? "" : '<span class="avatar">' + esc(f.icon) + "</span>"}<div class="msg-content"><button class="msg-bubble">${esc(m.text)}</button></div><div class="msg-meta">${m.replied ? "既読<br>" : ""}${time(m.at)}</div></div>`
+        `<div class="msg msg-group ${m.me ? "me" : m.continuation ? "partner grouped" : "partner"}">${m.me ? "" : '<span class="avatar">' + esc(f.icon) + "</span>"}<div class="msg-content"><button class="msg-bubble">${esc(m.text)}</button></div><div class="msg-meta">${m.replied ? "既読<br>" : ""}${time(m.at)}</div></div>`
       );
     })
     .join("");
@@ -569,7 +570,7 @@ function render(f) {
 function detail(f, m) {
   sheet(
     "メッセージ",
-    `<article>${esc(m.text)}</article>${m.fixed ? "<small>添削</small>" + esc(m.fixed) + "<p>" + esc(m.note) + "</p>" : ""}${m.detail ? esc(m.detail) : '<button id="why">意味・文法・語彙を解説</button>'}${m.me && (!m.note || !m.replied) ? '<button id="retry">未取得の結果を再試行</button>' : ""}`,
+    `<article>${esc(m.text)}</article>${m.fixed ? "<small>" + (grades[m.grade] || "添削") + "</small>" + esc(m.fixed) + "<p>" + esc(m.note) + "</p>" : ""}${m.detail ? esc(m.detail) : '<button id="why">意味・文法・語彙を解説</button>'}${m.me && (!m.note || !m.replied) ? '<button id="retry">未取得の結果を再試行</button>' : ""}`,
   );
   if ($("retry"))
     $("retry").onclick = () => {
@@ -727,6 +728,57 @@ async function request(task, input, testing) {
       : "利用上限です。設定で他のAPIを確認してください",
   );
 }
+const grades = { ok: "✓ 自然", close: "△ 惜しい", error: "✕ 要修正" };
+function gradeFor(r, text) {
+  if (r.grade === "error" || r.grade === "close") return r.grade;
+  const normalize = (x) => x.toLowerCase().replace(/[\s.!?,。！？”“]/g, "");
+  if (normalize(text) !== normalize(r.fixed)) return "close";
+  return "ok";
+}
+const words = (text) => text.trim().split(/\s+/).length;
+function chatParts(result, allow, limit) {
+  let reply = result.reply.trim();
+  // Keep complete sentences together. Never cut a sentence in half.
+  if (words(reply) > limit) {
+    const sentences = reply.split(/(?<=[.!?])\s+/);
+    let short = "";
+    for (const sentence of sentences) {
+      const next = (short + " " + sentence).trim();
+      if (words(next) > limit) break;
+      short = next;
+    }
+    if (short && !short.endsWith("?")) reply = short;
+  }
+  const { reaction, occasion, afterthought } = result;
+  if (
+    !allow ||
+    !["surprise", "big_news"].includes(occasion) ||
+    typeof reaction !== "string" ||
+    !reaction.trim() ||
+    words(reaction) > 4 ||
+    reaction.length > 32 ||
+    words(reply) > 12
+  )
+    return [reply];
+  const parts = [reaction.trim(), reply];
+  if (
+    occasion === "big_news" &&
+    typeof afterthought === "string" &&
+    afterthought.trim() &&
+    words(afterthought) <= 6 &&
+    afterthought.length <= 60
+  )
+    parts.push(afterthought.trim());
+  const unique = new Set(
+    parts.map((x) => x.toLowerCase().replace(/[.!?\s]/g, "")),
+  );
+  if (
+    unique.size !== parts.length ||
+    words(parts.join(" ")) > Math.min(limit, 20)
+  )
+    return [reply];
+  return parts;
+}
 async function run(f, m) {
   if (busy.has(f)) return notify("処理中です");
   busy.add(f);
@@ -738,9 +790,23 @@ async function run(f, m) {
     .filter((x) => x.me)
     .slice(-5)
     .map((x) => x.text.split(/[.!?]/)[0].slice(0, 65));
+  const wordBudget =
+    { ひとこと: 5, 短め: 12, ふつう: 22, 長め: 45 }[f.picks?.amount?.[0]] ??
+    (f.amount ? 80 : 18);
+  const allowBurst =
+    wordBudget > 5 &&
+    !prior
+      .filter((x) => x.me)
+      .slice(-5)
+      .some((x) => x.burst) &&
+    !/\?\s*$|^(hi|hey|hello|ok|yes|no|same|thanks|lol|nice|cool|sure|yeah|yep|nope)\W*$/i.test(
+      m.text.trim(),
+    );
   const context = JSON.stringify({
     friend: f.name,
     ...preferences(f),
+    allowBurst,
+    wordBudget,
     topic: m.theme,
     summary,
     recent,
@@ -749,14 +815,29 @@ async function run(f, m) {
   async function get(task, input) {
     const r = await ai(task, input);
     if (task !== "check") {
-      f.log.splice(f.log.indexOf(m) + 1, 0, { text: r.reply, at: Date.now() });
+      const parts = chatParts(r, allowBurst, wordBudget);
+      m.burst = parts.length > 1;
+      f.log.splice(
+        f.log.indexOf(m) + 1,
+        0,
+        ...parts.map((text, i) => ({
+          text,
+          at: Date.now(),
+          continuation: i > 0,
+        })),
+      );
       m.replied = true;
     }
     if (task !== "chat") {
       m.fixed = r.fixed;
       m.note = r.note;
+      m.grade = gradeFor(r, m.text);
       if (friend === f)
-        notify("✓ 添削　" + m.fixed + "\n" + m.note, () => detail(f, m));
+        notify(
+          grades[m.grade] + "　" + m.fixed + "\n" + m.note,
+          () => detail(f, m),
+          m.grade,
+        );
     }
     save();
     render(f);
