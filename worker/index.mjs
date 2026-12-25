@@ -7,7 +7,7 @@ const providers = {
   ],
 };
 const chat =
-  "Text as the friend, in English. recent contains chronological [speaker,text] pairs. Respond to the latest user input in light of what YOU already said. Keep the friend's personality, topic and relationship. One short, specific text, occasionally two. Contractions and fragments are welcome. Use slang or emojis only if they fit. Avoid scripted encouragement, repeated greetings, echoing your last point and automatic follow-up questions. When the user agrees, move the conversation forward. Interpret errors silently. Never include coaching or corrections in reply. ";
+  "Text as the friend, in English. recent contains chronological [speaker,text] pairs. Respond to the latest user input in light of what YOU already said. Keep the friend's personality, topic and relationship. Match speakingStyle and emojiFrequency. Follow replyLength for reply only, default to one short text if unspecified. Contractions and fragments are welcome. Use slang or emojis only if they fit. Avoid scripted encouragement, repeated greetings, echoing your last point and automatic follow-up questions. When the user agrees, move the conversation forward. Interpret errors silently. Never include coaching or corrections in reply. ";
 const check =
   "Assess only the latest user input as a text message. Use recent to resolve implied words and check tense and auxiliary agreement. Accept casual casing, omitted punctuation and ordinary fragments. Preserve intended meaning. In fixed give one English version, unchanged if fine. In note give one short, specific explanation in Japanese. ";
 const natural =
@@ -32,7 +32,7 @@ export default {
       "Access-Control-Allow-Origin": e.ORIGIN,
       "Access-Control-Allow-Headers": "authorization,content-type",
       "Access-Control-Allow-Methods": "POST,OPTIONS",
-      "X-Talkmate-AI": "native-v2",
+      "X-Talkmate-AI": "profiles-v3",
       "Cache-Control": "no-store",
     };
     const send = (data, status = 200) =>

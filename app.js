@@ -145,7 +145,7 @@ function list() {
     (rows
       .map((f) => {
         const m = f.log.at(-1);
-        return `<button class="list-item friend"><span class="item-avatar">${esc(f.icon)}</span><div class="item-info"><div class="item-name-row"><div class="item-name"><span class="item-name-text">${esc(f.name)}</span></div><span class="item-time">${m && !friendsTab ? time(m.at) : ""}</span></div><div class="item-preview-row"><div class="item-sub">${esc(friendsTab ? f.persona : m?.text || f.theme)}</div></div></div></button>`;
+        return `<button class="list-item friend"><span class="item-avatar">${esc(f.icon)}</span><div class="item-info"><div class="item-name-row"><div class="item-name"><span class="item-name-text">${esc(f.name)}</span></div><span class="item-time">${m && !friendsTab ? time(m.at) : ""}</span></div><div class="item-preview-row"><div class="item-sub">${esc(friendsTab ? preferences(f).personality || preferences(f).relationship : m?.text || f.theme)}</div></div></div></button>`;
       })
       .join("") ||
       `<div class="empty-state"><div class="empty-title">${q ? "検索結果がありません" : friendsTab ? "友だちがいません" : "トークを始めよう！"}</div>${friendsTab || q ? "" : '<div class="empty-desc">以下のボタンからトークを開始できます。</div>'}<button class="action-button" id="first">${friendsTab ? "友だちを追加" : "トークルームを作成"}</button></div>`);
@@ -233,9 +233,7 @@ async function showHints() {
   if (busy.has(f)) return notify("返信が届いてからヒントを開いてください");
   const context = JSON.stringify({
     friend: f.name,
-    personality: f.persona,
-    relationship: f.relation,
-    speakingStyle: f.tone,
+    ...preferences(f),
     topic: f.theme,
     recent: recentTurns(f.log),
   });
@@ -364,6 +362,125 @@ async function thumbnail(file) {
     URL.revokeObjectURL(url);
   }
 }
+const groups = {
+  persona: [
+    "性格",
+    [
+      "明るい",
+      "優しい",
+      "クール",
+      "人見知り",
+      "冗談好き",
+      "好奇心旺盛",
+      "甘えん坊",
+      "落ち着いている",
+      "聞き上手",
+      "マイペース",
+    ],
+    true,
+    "性格や趣味を自由に入力",
+  ],
+  relation: [
+    "あなたとの関係性",
+    [
+      "友だち",
+      "親友",
+      "幼なじみ",
+      "同級生",
+      "同僚",
+      "恋人",
+      "気になる相手",
+      "知り合ったばかり",
+    ],
+    false,
+    "例　留学先のルームメイト",
+  ],
+  amount: [
+    "返信の長さ",
+    ["ひとこと", "短め", "ふつう", "長め"],
+    false,
+    "例　英語で20語くらい",
+  ],
+  tone: [
+    "口調",
+    [
+      "フランク",
+      "丁寧",
+      "そっけない",
+      "やわらかい",
+      "スラング多め",
+      "略語多め",
+      "小文字中心",
+    ],
+    true,
+    "話し方やメッセージの癖",
+  ],
+  emoji: [
+    "絵文字",
+    ["なし", "たまに", "多め"],
+    false,
+    "使ってほしい絵文字など",
+  ],
+};
+const lengths = {
+  ひとこと: "1–5 words",
+  短め: "one short sentence",
+  ふつう: "1–2 sentences",
+  長め: "3–5 conversational sentences",
+};
+function preferences(f) {
+  const combine = (k) =>
+    [...(f.picks?.[k] || []), f[k]].filter(Boolean).join("、") || undefined;
+  return {
+    personality: combine("persona"),
+    relationship: combine("relation"),
+    speakingStyle: combine("tone"),
+    emojiFrequency: combine("emoji"),
+    replyLength: lengths[combine("amount")] || combine("amount"),
+  };
+}
+function choiceFields(f) {
+  return Object.entries(groups)
+    .map(([key, [title, choices, multi, example]]) => {
+      const active = f.picks?.[key] || [];
+      const custom = !!f[key];
+      return `<div class="choices" data-key="${key}"><b>${title}</b>${multi ? "<span>複数選択可</span>" : ""}<div>${[...choices, "カスタム"].map((label) => `<button aria-pressed="${label === "カスタム" ? custom : active.includes(label)}">${label}</button>`).join("")}</div><textarea id="${key}" rows="2" maxlength="${key === "persona" ? 240 : 120}" placeholder="${example}" ${custom ? "" : "hidden"}>${esc(f[key])}</textarea></div>`;
+    })
+    .join("");
+}
+function bindChoices() {
+  document.querySelectorAll(".choices").forEach((group) => {
+    const key = group.dataset.key;
+    group.onclick = (e) => {
+      const btn = e.target;
+      if (btn.tagName !== "BUTTON") return;
+      const on = btn.getAttribute("aria-pressed") === "false";
+      if (!groups[key][2])
+        group
+          .querySelectorAll("button")
+          .forEach((b) => b.setAttribute("aria-pressed", "false"));
+      btn.setAttribute("aria-pressed", String(on));
+      const field = $(key);
+      field.hidden =
+        group
+          .querySelector("button:last-child")
+          .getAttribute("aria-pressed") !== "true";
+      if (!field.hidden && btn.textContent === "カスタム") field.focus();
+    };
+  });
+}
+function saveChoices() {
+  const values = { picks: {} };
+  document.querySelectorAll(".choices").forEach((group) => {
+    const key = group.dataset.key;
+    values.picks[key] = Array.from(
+      group.querySelectorAll("button[aria-pressed=true]:not(:last-child)"),
+      (b) => b.textContent,
+    );
+    values[key] = $(key).hidden ? "" : $(key).value.trim().replace(/\s+/g, " ");
+  });
+  return values;
+}
 function profile(existing) {
   const f = existing || { theme: themes[0], log: [], icon: "🐱" };
   let photo = f.photo;
@@ -376,11 +493,10 @@ function profile(existing) {
  <p>画像は中央を正方形に切り抜き、この端末に保存します。</p>
  <label>画像なしのアイコン<select id="icon">${options(["🐱", "🦊", "🐼", "🐶", "🐰", "🐧"], f.icon)}</select></label>
  <label>名前<input id="name" maxlength="30" value="${esc(f.name)}" placeholder="Alex"></label>
- <label>性格・趣味<textarea rows="2" id="persona" maxlength="240" placeholder="人懐っこくて冗談好き。映画が好き。">${esc(f.persona)}</textarea></label>
- <label>あなたとの関係性<input id="relation" maxlength="100" value="${esc(f.relation)}" placeholder="留学先で仲良くなった同級生"></label>
- <label>口調・メッセージの癖<input id="tone" maxlength="120" value="${esc(f.tone)}" placeholder="短文でくだけた話し方。絵文字は少なめ"></label>
+ ${choiceFields(f)}
  <button class="primary" id="make">${existing ? "保存" : "作成してトーク"}</button>`,
   );
+  bindChoices();
   const make = $("make"),
     picker = $("photo");
   const preview = () => {
@@ -415,9 +531,7 @@ function profile(existing) {
       name,
       photo,
       icon: $("icon").value,
-      persona: $("persona").value.trim().replace(/\s+/g, " "),
-      relation: $("relation").value.trim(),
-      tone: $("tone").value.trim(),
+      ...saveChoices(),
     });
     if (!existing) s.friends.unshift(f);
     save();
@@ -626,9 +740,7 @@ async function run(f, m) {
     .map((x) => x.text.split(/[.!?]/)[0].slice(0, 65));
   const context = JSON.stringify({
     friend: f.name,
-    personality: f.persona,
-    relationship: f.relation,
-    speakingStyle: f.tone,
+    ...preferences(f),
     topic: m.theme,
     summary,
     recent,
