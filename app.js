@@ -190,7 +190,7 @@ function list() {
 </div>`) +
     (rows
       .map((f) => {
-        const m = f.log.at(-1);
+        const m = f.log.findLast((x) => !delayed.has(x));
         return `<button class="list-item friend"><span class="item-avatar">${esc(f.icon)}</span><div class="item-info"><div class="item-name-row"><div class="item-name"><span class="item-name-text">${esc(f.name)}</span></div><span class="item-time">${m && !friendsTab ? time(m.at) : ""}</span></div><div class="item-preview-row"><div class="item-sub">${esc(friendsTab ? preferences(f).personality || preferences(f).relationship : m?.text || f.theme)}</div></div></div></button>`;
       })
       .join("") ||
@@ -261,7 +261,7 @@ $("calendar").onclick =
               open(f);
               $("log")
                 .querySelectorAll(".msg")
-                [f.log.indexOf(m)].scrollIntoView({ block: "center" });
+                [f.log.indexOf(m)]?.scrollIntoView({ block: "center" });
             }),
         );
       };
@@ -669,12 +669,14 @@ function profile(existing) {
   };
 }
 const busy = new Set();
+const delayed = new WeakSet();
 function render(f) {
   if (!friend) return open(null);
   if (friend !== f) return;
   progress();
   $("log").innerHTML = f.log
     .map((m, i) => {
+      if (delayed.has(m)) return "";
       const divider = !i || date(f.log[i - 1].at) !== date(m.at);
       return (
         (divider
@@ -906,34 +908,33 @@ function chatParts(result, allow, limit) {
     }
     if (short && !short.endsWith("?")) reply = short;
   }
-  const { reaction, occasion, afterthought } = result;
+  const lines = reply
+    .split(/\n+/)
+    .map((x) => x.trim())
+    .filter(Boolean);
+  const single = [lines.join(" ")];
+  if (!allow || words(reply) > Math.min(limit, 24)) return single;
+  // Accept explicit message boundaries or a short emotional response followed by a question.
+  let parts = lines;
+  if (lines.length === 1) {
+    const pair = reply.match(/^(.{2,55}?[.!…]+)\s+([^.!?]+\?)$/u);
+    if (
+      !pair ||
+      !/(?:sucks|rough|sorry|awful|hurt|unfair|tough|no way|wow|congrats|amazing|incredible|that.'?s huge|oh no|happy for you|frustrating|that stings|that sounds)/i.test(
+        pair[1],
+      )
+    )
+      return single;
+    parts = pair.slice(1);
+  }
   if (
-    !allow ||
-    !["surprise", "big_news"].includes(occasion) ||
-    typeof reaction !== "string" ||
-    !reaction.trim() ||
-    words(reaction) > 4 ||
-    reaction.length > 32 ||
-    words(reply) > 12
+    parts.length > 3 ||
+    words(parts[0]) > 9 ||
+    parts.some((x) => words(x) > 14) ||
+    new Set(parts.map((x) => x.toLowerCase().replace(/[.!?\s]/g, ""))).size !==
+      parts.length
   )
-    return [reply];
-  const parts = [reaction.trim(), reply];
-  if (
-    occasion === "big_news" &&
-    typeof afterthought === "string" &&
-    afterthought.trim() &&
-    words(afterthought) <= 6 &&
-    afterthought.length <= 60
-  )
-    parts.push(afterthought.trim());
-  const unique = new Set(
-    parts.map((x) => x.toLowerCase().replace(/[.!?\s]/g, "")),
-  );
-  if (
-    unique.size !== parts.length ||
-    words(parts.join(" ")) > Math.min(limit, 20)
-  )
-    return [reply];
+    return single;
   return parts;
 }
 async function run(f, m) {
@@ -954,9 +955,9 @@ async function run(f, m) {
     wordBudget > 5 &&
     !prior
       .filter((x) => x.me)
-      .slice(-5)
+      .slice(-1)
       .some((x) => x.burst) &&
-    !/\?\s*$|^(hi|hey|hello|ok|yes|no|same|thanks|lol|nice|cool|sure|yeah|yep|nope)\W*$/i.test(
+    !/\?\s*$|^(?:(?:hi|hey|hello|yo)(?:[, ]+\w+)?|ok|yes|no|same|thanks|lol|nice|cool|sure|yeah|yep|nope|absolutely|exactly|totally|me too|same here)\W*$/i.test(
       m.text.trim(),
     );
   const context = JSON.stringify({
@@ -971,18 +972,22 @@ async function run(f, m) {
   });
   async function get(task, input) {
     const r = await ai(task, input);
+    const queue = [];
     if (task !== "check") {
       const parts = chatParts(r, allowBurst, wordBudget);
       m.burst = parts.length > 1;
-      f.log.splice(
-        f.log.indexOf(m) + 1,
-        0,
-        ...parts.map((text, i) => ({
-          text,
-          at: Date.now(),
-          continuation: i > 0,
-        })),
-      );
+      const messages = parts.map((text, i) => ({
+        text,
+        at: Date.now(),
+        continuation: i > 0,
+      }));
+      if (f.log.at(-1) === m && friend === f) {
+        for (const next of messages.slice(1)) {
+          delayed.add(next);
+          queue.push(next);
+        }
+      }
+      f.log.splice(f.log.indexOf(m) + 1, 0, ...messages);
       m.replied = true;
     }
     if (task !== "chat") {
@@ -1007,6 +1012,15 @@ async function run(f, m) {
     }
     save();
     render(f);
+    for (const next of queue) {
+      await new Promise((resolve) =>
+        setTimeout(resolve, Math.min(1550, 680 + next.text.length * 17)),
+      );
+      delayed.delete(next);
+      next.at = Date.now();
+      save();
+      render(f);
+    }
   }
   const jobs =
     s.eco && !m.note && !m.replied
