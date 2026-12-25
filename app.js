@@ -166,15 +166,90 @@ function open(f) {
     render(f);
   } else list();
 }
+function bindSwipe(button, f) {
+  const row = document.createElement("div");
+  row.className = "talk-swipe";
+  button.replaceWith(row);
+  row.innerHTML =
+    '<div class="talk-swipe-actions"><button class="talk-act talk-act-del">削除</button></div>';
+  const remove = row.querySelector("button");
+  remove.setAttribute("aria-label", f.name + "とのトークを削除");
+  row.append(button);
+  button.classList.add("talk-swipe-front");
+  let start,
+    dragged = false,
+    offset = 0;
+  function move(x) {
+    offset = Math.max(-76, Math.min(0, x));
+    button.style.transform = `translateX(${offset}px)`;
+  }
+  function end() {
+    start = null;
+    button.classList.remove("dragging");
+    move(offset < -36 ? -76 : 0);
+  }
+  button.onpointerdown = (e) => {
+    if (!e.isPrimary || e.button !== 0) return;
+    document.querySelectorAll(".talk-swipe-front").forEach((b) => {
+      if (b !== button) b.closeRow();
+    });
+    start = { x: e.clientX, y: e.clientY, offset };
+    dragged = false;
+    button.setPointerCapture(e.pointerId);
+  };
+  button.closeRow = () => move(0);
+  button.onpointermove = (e) => {
+    if (!start || !e.isPrimary) return;
+    const dx = e.clientX - start.x;
+    if (!dragged && Math.abs(dx) < 9) return;
+    if (!dragged && Math.abs(e.clientY - start.y) > Math.abs(dx)) {
+      start = null;
+      return;
+    }
+    dragged = true;
+    button.classList.add("dragging");
+    move(start.offset + dx);
+  };
+  button.onpointerup = button.onpointercancel = end;
+  button.onclick = (e) => {
+    if (dragged && e.detail) {
+      dragged = false;
+      return;
+    }
+    if (offset) move(0);
+    else open(f);
+  };
+  remove.onfocus = () => move(-76);
+  remove.onclick = () => {
+    move(0);
+    if (busy.has(f) || translating.has(f))
+      return notify("処理が終わってから削除してください");
+    sheet(
+      "トークを削除",
+      `<p>${esc(f.name)}とのメッセージ・添削・下書きを削除します。元に戻せません。友だちと英訳帳は残ります。</p><button id="deleteTalk">トークを削除</button><button id="cancelDelete">キャンセル</button>`,
+    );
+    $("cancelDelete").onclick = close;
+    $("deleteTalk").onclick = () => {
+      f.log = [];
+      f.draft = "";
+      delete f.hints;
+      f.removed = true;
+      save();
+      close();
+      list();
+    };
+  };
+}
 function list() {
   $("nav-talks-tab").classList.toggle("is-on", !friendsTab);
   $("nav-friends-tab").classList.toggle("is-on", friendsTab);
   const q = $("search").value.trim().toLowerCase();
   const rows = s.friends.filter(
     (f) =>
-      !q ||
-      f.name.toLowerCase().includes(q) ||
-      f.log.some((m) => m.text.toLowerCase().includes(q)),
+      (friendsTab || !f.removed) &&
+      (!q ||
+        f.name.toLowerCase().includes(q) ||
+        f.log.some((m) => m.text.toLowerCase().includes(q))),
   );
   if (!friendsTab)
     rows.sort((a, b) => (b.log.at(-1)?.at || 0) - (a.log.at(-1)?.at || 0));
@@ -215,7 +290,8 @@ function list() {
   document.querySelectorAll(".friend").forEach((b, i) => {
     const f = rows[i];
     showAvatar(b.querySelector(".item-avatar"), f.photo, f.icon);
-    b.onclick = () => open(f);
+    if (friendsTab) b.onclick = () => open(f);
+    else bindSwipe(b, f);
   });
   if ($("first")) $("first").onclick = create;
   if ($("tip"))
@@ -622,6 +698,87 @@ function saveChoices() {
   });
   return values;
 }
+function localNames(profile) {
+  const info = Object.values(profile).join(" ");
+  const names =
+    profile.friendGender === "女性"
+      ? ["Mia", "Aria", "Ruby", "Luna", "Nina", "Ivy", "Ella", "Zoe"]
+      : profile.friendGender === "男性"
+        ? ["Kai", "Noah", "Finn", "Theo", "Leo", "Owen", "Max", "Eli"]
+        : ["Alex", "Sam", "Riley", "Sky", "Charlie", "Taylor", "Avery", "Ash"];
+  const tag = /ゲーム|ゲーマー|gaming|オタク/i.test(info)
+    ? "gg"
+    : /音楽|バンド|music/i.test(info)
+      ? "fm"
+      : /写真|カメラ/.test(info)
+        ? "jpg"
+        : /人見知り|静か|クール/.test(info)
+          ? "moon"
+          : /明るい|冗談好き|フランク/.test(info)
+            ? "hey"
+            : "";
+  const i = Math.floor(Math.random() * names.length);
+  return [0, 1, 2].map((n) => {
+    const name = names[(i + n) % names.length];
+    if (!tag || /丁寧|同僚/.test(info)) return name;
+    return [
+      name.toLowerCase() + "." + tag,
+      tag + "_" + name.toLowerCase(),
+      name,
+    ][n];
+  });
+}
+function bindNames() {
+  const btn = $("suggestNames"),
+    area = $("nameOptions"),
+    name = $("name");
+  btn.onclick = async () => {
+    const choices = saveChoices();
+    const profile = preferences({ ...choices, log: [] });
+    const input = {
+      gender: profile.friendGender,
+      traits: profile.personality,
+      style: profile.speakingStyle,
+      emoji: profile.emojiFrequency,
+      hobbies: [...(choices.picks.interests || []), choices.interests].filter(
+        Boolean,
+      ),
+      avoid: [
+        name.value,
+        ...Array.from(area.querySelectorAll("button"), (b) => b.textContent),
+      ],
+    };
+    let names,
+      local = true;
+    if (secret && s.enabled[s.check] && connected.includes(s.check)) {
+      try {
+        names = (
+          await waiting(btn, "名前を考え中", () =>
+            ai("names", JSON.stringify(input)),
+          )
+        ).names;
+        local = false;
+      } catch {
+        notify("AIの候補を取得できず、端末内で提案しました");
+      }
+    }
+    if (!btn.isConnected) return;
+    names ??= localNames({ ...profile, hobbies: input.hobbies });
+    area.innerHTML =
+      "<small>" +
+      (local ? "端末内の候補" : "AIの候補") +
+      "をタップして入力</small>";
+    for (const proposed of names) {
+      const b = document.createElement("button");
+      b.textContent = proposed.trim();
+      b.onclick = () => {
+        name.value = b.textContent;
+        area.replaceChildren();
+      };
+      area.append(b);
+    }
+  };
+}
 function profile(existing) {
   const f = existing || { theme: themes[0], log: [], icon: "🐱" };
   let photo = f.photo;
@@ -634,6 +791,7 @@ function profile(existing) {
  <p>画像は中央を正方形に切り抜き、この端末に保存します。</p>
  <label>画像なしのアイコン<select id="icon">${options(["🐱", "🦊", "🐼", "🐶", "🐰", "🐧"], f.icon)}</select></label>
  <label>名前<input id="name" maxlength="30" value="${esc(f.name)}" placeholder="Alex"></label>
+ <button id="suggestNames">キャラ設定から名前を提案</button><div id="nameOptions"></div>
  ${choiceFields(f)}
  <details id="advanced"><summary>高度な設定</summary>
  <p>この友だちだけに適用します。共通の趣味は話の流れに合うときだけ使います。</p>
@@ -644,6 +802,7 @@ function profile(existing) {
  <button class="primary" id="make">${existing ? "保存" : "作成してトーク"}</button>`,
   );
   bindChoices();
+  bindNames();
   const make = $("make"),
     picker = $("photo");
   const preview = () => {
@@ -896,11 +1055,19 @@ async function request(task, input, testing) {
       both: ["reply", "fixed", "note"],
       translate: ["english"],
       explain: ["detail"],
+      names: [],
       hint: [],
       test: [],
     }[task];
     if (
       !result ||
+      (task === "names" &&
+        (!Array.isArray(result.names) ||
+          result.names.length !== 3 ||
+          new Set(result.names).size !== 3 ||
+          result.names.some(
+            (x) => typeof x !== "string" || !x.trim() || x.length > 30,
+          ))) ||
       (task === "hint" &&
         (!Array.isArray(result.ideas) ||
           result.ideas.length !== 3 ||
@@ -1158,6 +1325,7 @@ $("send").onclick = () => {
   if (busy.has(f)) return notify("前の返信を待ってください");
   if (/[ぁ-んァ-ン一-龥]/.test(text)) return $("translate").click();
   const m = { text, at: Date.now(), me: true, theme: f.theme };
+  delete f.removed;
   f.log.push(m);
   draft.value = "";
   draft.oninput();
@@ -1204,6 +1372,7 @@ const tasks = {
   both: "会話＋添削",
   translate: "英訳",
   explain: "解説",
+  names: "名前の提案",
   hint: "会話のヒント",
   test: "テスト",
 };

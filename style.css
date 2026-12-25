@@ -1603,3 +1603,68 @@ svg[id],
 #advanced input {
   margin-top: 6px;
 }
+.talk-swipe {
+  position: relative;
+  overflow: hidden;
+  background: #111111;
+}
+
+.talk-swipe-actions {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  z-index: 0;
+}
+
+.talk-act {
+  width: 76px;
+  border: none;
+  color: #ffffff;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  letter-spacing: 0.02em;
+}
+
+.talk-act-hide {
+  background: #636366;
+}
+
+.talk-act-del {
+  background: #ff3b30;
+}
+
+.talk-swipe-front {
+  position: relative;
+  z-index: 1;
+  background: var(--home-bg);
+  transition: transform 0.22s ease;
+  will-change: transform;
+  touch-action: pan-y;
+}
+
+.talk-swipe-front.dragging {
+  transition: none;
+}
+.talk-swipe {
+  flex: none;
+}
+.talk-swipe-front {
+  user-select: none;
+  -webkit-user-select: none;
+}
+#overlay #deleteTalk {
+  background: #ba2430;
+  color: #fff;
+}
+#nameOptions:empty {
+  display: none;
+}
+#nameOptions button {
+  margin: 3px;
+  overflow-wrap: anywhere;
+  max-width: 100%;
+  color: var(--bubble-me);
+}

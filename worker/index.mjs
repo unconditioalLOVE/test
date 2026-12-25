@@ -15,6 +15,8 @@ const check =
 const natural =
   "Assess BOTH grammar and whether the message sounds idiomatic and socially appropriate in this exact exchange. Explain the nuance in Japanese, even if grammatical. Avoid generic praise. For example after 'Just chilling. How about you?' the implied verb is am, so 'So do I!' mismatches. Suggest 'Same here!' or 'So am I!'. After 'I like music', 'So do I!' fits. Never force slang or rewrite already natural texts. ";
 const tasks = {
+  names:
+    'Create three distinct fictional English chat display names for the supplied character. Choose the most fitting style based on personality, tone and interests: natural first names or believable social display names. Use taste and restraint. No explanations, no full identities, no names from avoid. Maximum 24 characters each. Return {"names":["...","...","..."]}',
   hint: 'Suggest exactly three different short natural English texts the USER could send NEXT, never the friend. recent is chronological [speaker,text]. Respect the topic and relationship. Offer distinct intentions, with a brief Japanese gloss for each. If empty, suggest openers. If user spoke last, suggest follow-ups. Return {"ideas":[{"en":"...","ja":"..."},{"en":"...","ja":"..."},{"en":"...","ja":"..."}]}',
   chat: chat + '{"reply":"..."}',
   check: check + '{"fixed":"...","note":"...","grade":"..."}',
@@ -34,7 +36,7 @@ export default {
       "Access-Control-Allow-Origin": e.ORIGIN,
       "Access-Control-Allow-Headers": "authorization,content-type",
       "Access-Control-Allow-Methods": "POST,OPTIONS",
-      "X-Talkmate-AI": "meaning-v11",
+      "X-Talkmate-AI": "swipe-v12",
       "Cache-Control": "no-store",
     };
     const send = (data, status = 200) =>
