@@ -25,7 +25,7 @@ const tasks = {
   translate:
     'Translate input into natural conversational English. {"english":"..."}',
   explain:
-    'Translate EVERY English segment into conversational Japanese in order, one string per segment. Use previous only for context. Preserve every clause, especially negations, feelings, who likes whom, contrasts, and hedges like kinda. No summary. For point quote one useful English phrase and explain its nuance in Japanese in 45 characters. Plain text. {"translations":["..."],"point":"..."}',
+    'Translate EVERY English segment into conversational Japanese in order, exactly one Japanese string for each numbered segment, including fragments. Read all segments together first. Render idioms naturally. Preserve all details including questions, time, reasons and slang. Recheck each Japanese line against its English source before returning. Use previous only for context. Preserve every clause, especially negations, feelings, who likes whom, contrasts, and hedges like kinda. No summary. For point quote one useful English phrase and explain its nuance in Japanese in 45 characters. Plain text. {"translations":["..."],"point":"..."}',
   test: 'Return {"ok":true}',
 };
 export default {
@@ -34,7 +34,7 @@ export default {
       "Access-Control-Allow-Origin": e.ORIGIN,
       "Access-Control-Allow-Headers": "authorization,content-type",
       "Access-Control-Allow-Methods": "POST,OPTIONS",
-      "X-Talkmate-AI": "bubbles-v10",
+      "X-Talkmate-AI": "meaning-v11",
       "Cache-Control": "no-store",
     };
     const send = (data, status = 200) =>
@@ -90,7 +90,25 @@ export default {
           segments[segments.length - 1] += segment;
         else segments.push(segment);
       }
-      content = JSON.stringify({ previous: source?.previous, segments });
+      segments = segments
+        .flatMap((s) =>
+          s
+            .trim()
+            .split(
+              /(?<=[,;:])\s+(?=(?:but|yet|so|and|though|even though|because|just|no|not|i|we|you|they|he|she|it)\b)|\s+(?=but\s+(?:still|i|we|you|they|he|she|it|not)\b)|\n+/i,
+            ),
+        )
+        .map((s) => s.trim())
+        .filter(Boolean);
+      const indexed = segments.map((text, i) => ({ id: i + 1, text }));
+      content = JSON.stringify({
+        previous: source?.previous,
+        segments: indexed,
+        requiredTranslations: indexed.length,
+      });
+      if (source?.redo)
+        content +=
+          " Translate afresh. Pay particular attention to omissions and implied subjects.";
     }
     try {
       let interested = false;
@@ -208,6 +226,7 @@ export default {
           return send({
             result: {
               detail: lines.map((t) => t.trim()).join(" "),
+              pairs: segments.map((text, i) => [text, lines[i].trim()]),
               point: result.point,
             },
             tokens,

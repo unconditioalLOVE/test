@@ -986,6 +986,13 @@ html.ios-standalone .tab-bar {
   margin-top: 3px;
 }
 
+.msg-group.grouped .avatar {
+  visibility: hidden;
+  pointer-events: none;
+}
+.msg-group.grouped .msg-bubble::before {
+  display: none;
+}
 .msg-group.partner:not(.grouped) {
   margin-top: 3.5px;
 }

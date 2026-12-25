@@ -75,7 +75,20 @@ function progress() {
 function explanation(m) {
   const clean = (t) => t.replace(/[*#`]/g, "").trim();
   const line = (title, t) =>
-    `<article><small>${title}</small>${esc(clean(t))}</article>`;
+    `<article><small>${esc(title)}</small>${esc(clean(t))}</article>`;
+  if (m.fullTranslation) {
+    const pairs =
+      m.pairs?.length > 1
+        ? "<details><summary>英文と和訳を見比べる</summary>" +
+          m.pairs.map(([en, ja]) => line(en, ja)).join("") +
+          "</details>"
+        : "";
+    return (
+      line("全文の意味", m.detail) +
+      (m.point ? line("ポイント", m.point) : "") +
+      pairs
+    );
+  }
   if (
     m.point &&
     (m.fullTranslation || m.detail.length <= 70) &&
@@ -707,7 +720,7 @@ function render(f) {
 function detail(f, m) {
   sheet(
     "メッセージ",
-    `<article>${esc(m.text)}</article>${m.fixed ? "<small>" + (grades[m.grade] || "添削") + "</small>" + esc(m.fixed) + "<p>" + esc(m.note) + "</p>" : ""}${m.detail ? explanation(m) + (m.fullTranslation ? "" : '<button id="why">全文を訳し直す</button>') : '<button id="why">意味とポイントを見る</button>'}${m.me && (!m.note || !m.replied) ? '<button id="retry">未取得の結果を再試行</button>' : ""}`,
+    `<article>${esc(m.text)}</article>${m.fixed ? "<small>" + (grades[m.grade] || "添削") + "</small>" + esc(m.fixed) + "<p>" + esc(m.note) + "</p>" : ""}${m.detail ? explanation(m) + '<button id="why">全文を訳し直す</button>' : '<button id="why">意味とポイントを見る</button>'}${m.me && (!m.note || !m.replied) ? '<button id="retry">未取得の結果を再試行</button>' : ""}`,
   );
   if ($("retry"))
     $("retry").onclick = () => {
@@ -725,11 +738,13 @@ function detail(f, m) {
             JSON.stringify({
               previous: f.log[f.log.indexOf(m) - 1]?.text.slice(-240),
               input: m.text,
+              redo: !!m.detail,
             }),
           ),
         );
         m.detail = result.detail;
         m.fullTranslation = true;
+        m.pairs = Array.isArray(result.pairs) ? result.pairs : [];
         m.point = typeof result.point === "string" ? result.point : "";
         save();
         if (b.isConnected) detail(f, m);
