@@ -946,19 +946,28 @@ function chatParts(result, allow, limit) {
     .filter(Boolean);
   const single = [lines.join(" ")];
   if (!allow || words(reply) > Math.min(limit, 24)) return single;
-  // Accept explicit message boundaries or a short emotional response followed by a question.
-  let parts = lines;
-  if (lines.length === 1) {
-    const pair = reply.match(/^(.{2,55}?[.!…]+)\s+([^.!?]+\?)$/u);
-    if (
-      !pair ||
-      !/(?:sucks|rough|sorry|awful|hurt|unfair|tough|no way|wow|congrats|amazing|incredible|that.'?s huge|oh no|happy for you|frustrating|that stings|that sounds)/i.test(
-        pair[1],
-      )
+  // Split only a reaction followed by an independent, relevant question.
+  const parts =
+    lines.length === 1
+      ? reply.match(/^(.{2,55}?[.!…]+)\s+([^.!?]+\?)$/u)?.slice(1)
+      : lines;
+  if (
+    !parts ||
+    !/\b(?:sucks|rough|sorry|awful|hurt|unfair|tough|no way|wow|congrats|congratulations|amazing|incredible|that['’]s huge|oh no|happy for you|frustrating|that stings|that sounds)\b/i.test(
+      parts[0],
     )
-      return single;
-    parts = pair.slice(1);
-  }
+  )
+    return single;
+  if (
+    !/[?][^a-z]*$/i.test(parts[1]) ||
+    /^(?:and|but|so|or|because)\b/i.test(parts[1])
+  )
+    return single;
+  if (
+    parts.length === 3 &&
+    !/^(?:call me|let['’]s|i can|i['’]ll|we should|tell me)\b/i.test(parts[2])
+  )
+    return single;
   if (
     parts.length > 3 ||
     words(parts[0]) > 9 ||
