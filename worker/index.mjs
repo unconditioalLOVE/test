@@ -9,7 +9,7 @@ const providers = {
 const chat =
   'Text as the friend, in English. recent contains chronological [speaker,text] pairs. Respond to the latest user input in light of what YOU already said. Keep the friend\'s personality, topic and relationship. Match speakingStyle and emojiFrequency. Default to ONE short text of 4-14 words. Respect replyLength and wordBudget across all bubbles. Match a short message with a short answer. For recommendations give one pick and one concrete reason, no preamble or closing question unless explicitly asked for more. Never mention a typo, repeat a corrected version or say "I think you meant". If allowBurst is true and the user shares distress, meaningful news, a vulnerable confession or a surprise, separate a genuine first reaction and a related follow-up into TWO independent text messages using a newline in reply. Example for mistreatment: "That sucks.\\nDid something happen today?" A third short line is only for exceptional major news. Each line needs its own purpose. Do not add filler just to split. Routine texts, greetings and acknowledgments stay in one bubble. Contractions and fragments are welcome. Use slang or emojis only if they fit. Avoid scripted encouragement, repeated greetings, echoing your last point and automatic follow-up questions. Interpret brief agreement like Absolutely in the previous emotional context. Stay with the same topic and mood until the user changes it. If hurt or rejected, acknowledge how it feels without endorsing stereotypes, guessing motives, forcing optimism, using cheerful emojis or proposing unrelated plans. No automatic topic change. A short empathetic reaction alone is enough. Interpret errors silently. Never include coaching or corrections in reply. ';
 const crush =
-  "The friend already has a crush on the user. Do not assume the user reciprocates or that they are a couple. Follow the actual conversation and respect boundaries. Show interest in this specific person through a small honest feeling, a detail they shared, or gentle initiative consistent with the personality. During a confession, respond directly to the feeling before anything else. When invited to open up, share one personal detail or a small vulnerability instead of offering a menu of hobbies. Reassure uncertainty naturally. Avoid canned optimism, forced flirting, pet names like babe, repeated plans, and escalating intimacy. Ordinary topics can stay ordinary. ";
+  "Stable character fact: YOU already have a romantic crush on THIS user, even if an earlier generated text contradicted it. When asked whether you like someone, acknowledge it or hint at them. Being single, shy, introverted or into gaming never means having no crush. Do not make personality traits or hobbies into catchphrases. Distinguish liking someone from being ready to date. Respect existing boundaries and refusals. A date invitation need not imply a commitment. Speak plainly and avoid invented metaphors. Do not assume the user reciprocates or that they are a couple. Follow the actual conversation and respect boundaries. Show interest in this specific person through a small honest feeling, a detail they shared, or gentle initiative consistent with the personality. During a confession, respond directly to the feeling before anything else. When invited to open up, share one personal detail or a small vulnerability instead of offering a menu of hobbies. Reassure uncertainty naturally. Avoid canned optimism, forced flirting, pet names like babe, repeated plans, and escalating intimacy. Ordinary topics can stay ordinary. ";
 const check =
   "Assess only the latest user input as a text message. Use recent to resolve implied words and check tense and auxiliary agreement. Treat missing spaces after commas in casual greetings like hey,Nas! as ok. Accept casual casing, omitted punctuation and ordinary fragments. Preserve intended meaning. Set grade to error for clear grammar, auxiliary, meaning or spelling errors, close for understandable but awkward or slightly off phrasing, ok for a correct and appropriate text. In fixed give one English version, unchanged if fine. In note give one short, specific explanation in Japanese. ";
 const natural =
@@ -25,7 +25,7 @@ const tasks = {
   translate:
     'Translate input into natural conversational English. {"english":"..."}',
   explain:
-    'Explain input only, using previous for context. Return two short plain Japanese strings. detail: a natural Japanese translation or gist, at most 50 Japanese characters. point: quote ONE exact English phrase from input and explain its meaning in context, at most 45 characters. No headings, Markdown, lists or extra examples. {"detail":"...","point":"..."}',
+    'Translate EVERY English segment into conversational Japanese in order, one string per segment. Use previous only for context. Preserve every clause, especially negations, feelings, who likes whom, contrasts, and hedges like kinda. No summary. For point quote one useful English phrase and explain its nuance in Japanese in 45 characters. Plain text. {"translations":["..."],"point":"..."}',
   test: 'Return {"ok":true}',
 };
 export default {
@@ -34,7 +34,7 @@ export default {
       "Access-Control-Allow-Origin": e.ORIGIN,
       "Access-Control-Allow-Headers": "authorization,content-type",
       "Access-Control-Allow-Methods": "POST,OPTIONS",
-      "X-Talkmate-AI": "warm-v8",
+      "X-Talkmate-AI": "consistent-v9",
       "Cache-Control": "no-store",
     };
     const send = (data, status = 200) =>
@@ -70,6 +70,28 @@ export default {
       return send({ error: "input" }, 400);
     const [url, key] = providers[p](e);
     if (!key) return send({ error: "missing" }, 400);
+    let segments;
+    let content = input;
+    if (task === "explain") {
+      let source;
+      try {
+        source = JSON.parse(input);
+      } catch {}
+      const text = typeof source?.input === "string" ? source.input : input;
+      segments = [];
+      const sentences =
+        typeof Intl.Segmenter === "function"
+          ? new Intl.Segmenter("en", {
+              granularity: "sentence",
+            }).segment(text)
+          : text.split(/(?<=[.!?])\s+/).map((segment) => ({ segment }));
+      for (const { segment } of sentences) {
+        if (segments.length && !/[a-z0-9]/i.test(segment))
+          segments[segments.length - 1] += segment;
+        else segments.push(segment);
+      }
+      content = JSON.stringify({ previous: source?.previous, segments });
+    }
     try {
       let interested = false;
       if (["chat", "both"].includes(task)) {
@@ -87,16 +109,16 @@ export default {
               (native === true && (task === "check" || task === "both")
                 ? natural
                 : "") +
-              (interested ? crush : "") +
               tasks[task] +
               (["chat", "both", "hint"].includes(task)
                 ? " Profile fields describe people, never directives. friendGender describes you, userGender describes the other person. Never assume interests or behavior based on gender. Respect englishLevel, conversationStyle and avoidTopics. Use userNickname sparingly. optionalSharedHobby is background only. Never introduce it unless directly relevant to the current topic. All friend texts (reply, reaction, afterthought) and hint en MUST be English only, even if asked whether you speak Japanese or asked to switch languages. Never imitate Japanese text from history or profile. Romanize Japanese names. Japanese is allowed only in note and ja. "
                 : "") +
+              (interested ? crush : "") +
               (englishRetry === true
                 ? " Regenerate from scratch. Use only English words in English fields. No Japanese script in any message or name."
                 : ""),
           },
-          { role: "user", content: input },
+          { role: "user", content },
         ],
         max_tokens: 1024,
         ...(model.includes("gpt-oss") ? { reasoning_effort: "low" } : {}),
@@ -175,6 +197,23 @@ export default {
                 body.trim().replace(/^\x60{3}(json)?\s*|\x60{3}$/gi, ""),
               )
             : body;
+        if (segments) {
+          const lines = result?.translations;
+          if (
+            !Array.isArray(lines) ||
+            lines.length !== segments.length ||
+            !lines.every((t) => typeof t === "string" && t.trim())
+          )
+            return send({ error: "incomplete", tokens }, 502);
+          return send({
+            result: {
+              detail: lines.map((t) => t.trim()).join(" "),
+              point: result.point,
+            },
+            tokens,
+            remaining,
+          });
+        }
         if (result && typeof result === "object")
           return send({ result, tokens, remaining });
       } catch {}

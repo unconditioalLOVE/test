@@ -76,7 +76,11 @@ function explanation(m) {
   const clean = (t) => t.replace(/[*#`]/g, "").trim();
   const line = (title, t) =>
     `<article><small>${title}</small>${esc(clean(t))}</article>`;
-  if (m.point && m.detail.length <= 70 && m.point.length <= 65)
+  if (
+    m.point &&
+    (m.fullTranslation || m.detail.length <= 70) &&
+    m.point.length <= 65
+  )
     return line("意味", m.detail) + line("ポイント", m.point);
   const text = clean([m.detail, m.point].filter(Boolean).join(" "));
   const first = text.match(/^.{1,85}?[。！？]/u)?.[0] || text.slice(0, 85);
@@ -703,7 +707,7 @@ function render(f) {
 function detail(f, m) {
   sheet(
     "メッセージ",
-    `<article>${esc(m.text)}</article>${m.fixed ? "<small>" + (grades[m.grade] || "添削") + "</small>" + esc(m.fixed) + "<p>" + esc(m.note) + "</p>" : ""}${m.detail ? explanation(m) : '<button id="why">意味とポイントを見る</button>'}${m.me && (!m.note || !m.replied) ? '<button id="retry">未取得の結果を再試行</button>' : ""}`,
+    `<article>${esc(m.text)}</article>${m.fixed ? "<small>" + (grades[m.grade] || "添削") + "</small>" + esc(m.fixed) + "<p>" + esc(m.note) + "</p>" : ""}${m.detail ? explanation(m) + (m.fullTranslation ? "" : '<button id="why">全文を訳し直す</button>') : '<button id="why">意味とポイントを見る</button>'}${m.me && (!m.note || !m.replied) ? '<button id="retry">未取得の結果を再試行</button>' : ""}`,
   );
   if ($("retry"))
     $("retry").onclick = () => {
@@ -725,6 +729,7 @@ function detail(f, m) {
           ),
         );
         m.detail = result.detail;
+        m.fullTranslation = true;
         m.point = typeof result.point === "string" ? result.point : "";
         save();
         if (b.isConnected) detail(f, m);
@@ -747,6 +752,8 @@ $("historyBtn").onclick = () =>
       .join("") || "まだ添削はありません",
   );
 const errors = {
+  incomplete: "訳に抜けがあります。再試行してください",
+  conflict: "プロフィールと矛盾する返信を除外しました。再試行してください",
   language: "英語の返信を取得できませんでした。もう一度お試しください",
   login: "Workerの合言葉を確認してください",
   auth: "APIの認証に失敗しました。WorkerのSecretsを確認してください",
@@ -798,6 +805,22 @@ function hasJapanese(task, result) {
     return result.ideas.some((x) => japanese.test(x?.en));
   return task === "translate" && japanese.test(result?.english);
 }
+function deniesCrush(text) {
+  const normalized = text.toLowerCase().replaceAll("’", "'");
+  return /\b(?:no crush(?:es)?|i (?:don't|do not) (?:have (?:a|any) crush(?:es)?|like (?:anyone|anybody))|i'm not (?:into|interested in) (?:anyone|anybody)|no one (?:i like|special))(?=\s*(?:$|[.,!;]|right now|at all|on (?:you|anyone|anybody)\b))/i.test(
+    normalized,
+  );
+}
+function problem(payload, data) {
+  if (data.error) return data.error;
+  if (hasJapanese(payload.task, data.result)) return "language";
+  if (
+    ["chat", "both"].includes(payload.task) &&
+    JSON.parse(payload.input).relationship === "friend_has_crush_on_user" &&
+    deniesCrush(data.result?.reply || "")
+  )
+    return "conflict";
+}
 async function request(task, input, testing) {
   const role =
     testing || (task === "chat" || task === "both" ? "chat" : "check");
@@ -816,20 +839,20 @@ async function request(task, input, testing) {
     if (!testing && s.auto && s.until[p] > Date.now()) continue;
     const payload = { task, p, input, native, model: model(role, p) };
     let data = await post(payload);
-    if (!data.error && hasJapanese(task, data.result)) {
+    const issue = problem(payload, data);
+    if (["language", "conflict", "incomplete"].includes(issue)) {
       s.events.push({
         at: Date.now(),
         task,
         p,
         tokens: data.tokens,
-        error: "language",
+        error: issue,
       });
       save();
       if (!s.enabled[p]) throw Error("送信許可が解除されました");
-      data = await post({ ...payload, englishRetry: true });
-      if (!data.error && hasJapanese(task, data.result))
-        data.error = "language";
+      data = await post({ ...payload, englishRetry: issue !== "incomplete" });
     }
+    data.error = problem(payload, data);
     const event = {
       at: Date.now(),
       task,
@@ -951,7 +974,11 @@ async function run(f, m) {
   busy.add(f);
   render(f);
   const prior = f.log.slice(0, f.log.indexOf(m));
-  const recent = recentTurns(prior);
+  const recent = recentTurns(
+    preferences(f, prior).relationship === "friend_has_crush_on_user"
+      ? prior.filter((x) => x.me || !deniesCrush(x.text))
+      : prior,
+  );
   const summary = prior
     .slice(0, -6)
     .filter((x) => x.me)
